@@ -1,0 +1,311 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Dashboard — ClassTest</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-tint': '#EFF4FF',
+        'light-on-primary-tint': '#002682',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE1FF',
+        'light-on-secondary-container': '#1D2C63',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#5C1900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#1A1B23',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E8ECF4',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F6FC',
+        'light-surface-container': '#EBF0FA',
+        'light-surface-container-high': '#E2E8F5',
+        'light-surface-container-highest': '#D8E0F0',
+        'light-on-surface': '#1A1B23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-primary-tint': '#1D2C63',
+        'dark-on-primary-tint': '#DCE1FF',
+        'dark-secondary': '#B7C4FF',
+        'dark-on-secondary': '#1D2C63',
+        'dark-secondary-container': '#35437B',
+        'dark-on-secondary-container': '#DCE1FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFC9B7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E2E1ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#1A1B23',
+        'dark-surface-container': '#1E1F27',
+        'dark-surface-container-high': '#282932',
+        'dark-surface-container-highest': '#33343D',
+        'dark-on-surface': '#E2E1ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E2E1ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-4xl mx-auto px-page-margin h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">fact_check</span>
+          </div>
+          <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">ClassTest</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="font-label text-label-md text-light-on-surface-variant hidden sm:inline" data-design-text-token="label-md">Mr. Rajesh Sharma</span>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Log out" class="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-page-margin py-6 flex flex-col gap-6">
+      <!-- Page Title & Primary Action -->
+      <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <h1 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg-mobile">
+            Teacher dashboard
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Welcome back, Mr. Rajesh Sharma
+          </p>
+        </div>
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="document.getElementById(&#39;create-classroom-modal&#39;).classList.remove(&#39;hidden&#39;)" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change w-full sm:w-auto">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Create classroom</span>
+        </button>
+      </section>
+
+      <!-- Quick Summary Metrics -->
+      <section aria-label="Overview metrics" class="grid grid-cols-3 gap-3">
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Classrooms</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">3</span>
+        </div>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Pending</span>
+          <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">4</span>
+        </div>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Published</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">5</span>
+        </div>
+      </section>
+
+      <!-- Classrooms List -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Your classrooms</h2>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">3 active</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Classroom 1 -->
+          <a href="#classroom-10a" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+            <header class="flex items-start justify-between gap-2">
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Class 10A — Physics</h3>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-mono-sm text-light-primary bg-light-primary-tint px-2 py-0.5 rounded" data-design-text-token="mono-sm">PHY-10A-842</span>
+                </div>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container shrink-0">
+                <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">3 requests</span>
+              </span>
+            </header>
+            <div class="flex items-center justify-between pt-2 border-t border-light-surface-container">
+              <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">34 students · 3 tests</span>
+              <span class="material-symbols-outlined text-light-primary text-title-lg" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+
+          <!-- Classroom 2 -->
+          <a href="#classroom-10b" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+            <header class="flex items-start justify-between gap-2">
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Class 10B — Physics</h3>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-mono-sm text-light-primary bg-light-primary-tint px-2 py-0.5 rounded" data-design-text-token="mono-sm">PHY-10B-519</span>
+                </div>
+              </div>
+            </header>
+            <div class="flex items-center justify-between pt-2 border-t border-light-surface-container">
+              <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">31 students · 2 tests</span>
+              <span class="material-symbols-outlined text-light-primary text-title-lg" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+
+          <!-- Classroom 3 -->
+          <a href="#classroom-12a" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+            <header class="flex items-start justify-between gap-2">
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Class 12A — Mechanics</h3>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-mono-sm text-light-primary bg-light-primary-tint px-2 py-0.5 rounded" data-design-text-token="mono-sm">MEC-12A-204</span>
+                </div>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container shrink-0">
+                <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">1 request</span>
+              </span>
+            </header>
+            <div class="flex items-center justify-between pt-2 border-t border-light-surface-container">
+              <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">28 students · 4 tests</span>
+              <span class="material-symbols-outlined text-light-primary text-title-lg" aria-hidden="true">chevron_right</span>
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Create Classroom Modal -->
+    <div id="create-classroom-modal" class="hidden fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 id="modal-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Create classroom</h2>
+          <button type="button" aria-label="Close modal" onclick="document.getElementById(&#39;create-classroom-modal&#39;).classList.add(&#39;hidden&#39;)" class="w-10 h-10 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <form class="flex flex-col gap-4" onsubmit="event.preventDefault(); document.getElementById(&#39;create-classroom-modal&#39;).classList.add(&#39;hidden&#39;)">
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-1.5 w-full">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Classroom name</span>
+            <input type="text" placeholder="e.g. Class 11A — Chemistry" required class="w-full min-h-[44px] px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary-tint">
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">A unique join code will be generated automatically.</span>
+          </label>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" onclick="document.getElementById(&#39;create-classroom-modal&#39;).classList.add(&#39;hidden&#39;)" class="min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg">
+              <span data-design-text-token="label-lg">Cancel</span>
+            </button>
+            <button type="submit" class="min-h-[44px] px-5 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-lg">
+              <span data-design-text-token="label-lg">Create classroom</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

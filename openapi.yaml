@@ -1,0 +1,444 @@
+openapi: 3.0.3
+info:
+  title: ClassTest API
+  version: 1.1.0
+  description: REST API for ClassTest online MCQ assessment, answer review, release controls, and student analytics.
+servers:
+  - url: /api
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: classtest_token
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [teacher, student] }
+        createdAt: { type: string, format: date-time }
+    AnswerReleasePolicy:
+      type: string
+      enum: [immediate, manual, disabled]
+paths:
+  /health:
+    get:
+      summary: Health and MongoDB ping check
+      responses:
+        '200': { description: Connected }
+        '503': { description: Degraded }
+  /auth/options:
+    get:
+      summary: Registration configuration options
+      responses:
+        '200': { description: Auth options }
+  /auth/register:
+    post:
+      summary: Register student or teacher account
+      responses:
+        '201': { description: Registered and signed in }
+        '400': { description: Validation error }
+        '409': { description: Duplicate email }
+  /auth/login:
+    post:
+      summary: Log in with email and password
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+  /auth/logout:
+    post:
+      summary: Clear authentication cookie
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      summary: Get current authenticated user
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        '200': { description: Current user }
+        '401': { description: Unauthenticated }
+
+  /teacher/classrooms:
+    get:
+      summary: List teacher classrooms and overview metrics
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        '200': { description: Classroom list and metrics }
+    post:
+      summary: Create classroom with optional subject and generated join code
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        '201': { description: Classroom created }
+  /teacher/classrooms/{classroomId}:
+    get:
+      summary: Get owned classroom details, approved students, and tests
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Classroom detail }
+        '403': { description: Forbidden }
+  /teacher/classrooms/{classroomId}/requests:
+    get:
+      summary: List pending join requests for classroom
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Pending requests }
+  /teacher/classrooms/{classroomId}/requests/{membershipId}:
+    patch:
+      summary: Approve or reject a student join request
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: membershipId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Membership updated }
+  /teacher/classrooms/{classroomId}/tests:
+    post:
+      summary: Create a draft MCQ test in an owned classroom
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Draft test created }
+  /teacher/classrooms/{classroomId}/students/{studentId}/analytics:
+    get:
+      summary: Get individual student performance analytics and paginated test history scoped to teacher's authorized classrooms
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: studentId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200': { description: Student performance analytics and test history }
+        '403': { description: Forbidden }
+        '404': { description: Student not found in classroom }
+
+  /teacher/tests/{testId}:
+    get:
+      summary: Get full teacher test detail
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Teacher test detail }
+    put:
+      summary: Update a draft test (rejected once published or closed)
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Draft updated }
+        '409': { description: Test is immutable after publishing }
+    delete:
+      summary: Delete a draft test
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Draft deleted }
+  /teacher/tests/{testId}/publish:
+    post:
+      summary: Publish a valid draft or scheduled test immediately
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Test published }
+  /teacher/tests/{testId}/schedule:
+    post:
+      summary: Schedule a valid unpublished test for future UTC publication
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledPublishAt]
+              properties:
+                scheduledPublishAt: { type: string, format: date-time }
+      responses:
+        '200': { description: Test scheduled }
+        '400': { description: Invalid test content or past timestamp }
+        '409': { description: Already published or closed }
+  /teacher/tests/{testId}/cancel-schedule:
+    post:
+      summary: Cancel a scheduled publication and return test to draft
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Schedule canceled, reverted to draft }
+        '409': { description: Test is not scheduled }
+  /teacher/tests/{testId}/close:
+    post:
+      summary: Close a published test
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Test closed }
+  /teacher/tests/{testId}/release-policy:
+    patch:
+      summary: Update answer release policy or release/lock answers for students
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                answerReleasePolicy:
+                  $ref: '#/components/schemas/AnswerReleasePolicy'
+                answersReleased:
+                  type: boolean
+      responses:
+        '200': { description: Release policy updated }
+        '400': { description: Invalid policy payload }
+        '403': { description: Forbidden }
+  /teacher/tests/{testId}/results:
+    get:
+      summary: Get rank-wise test results, top-three podium, competition ranks, status counts, and class average
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Test results and rankings }
+  /teacher/tests/{testId}/export/pdf:
+    get:
+      summary: Stream formatted PDF report of rank-wise test results
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Binary PDF stream
+          content:
+            application/pdf: {}
+  /teacher/tests/{testId}/export/xlsx:
+    get:
+      summary: Stream formatted Excel (.xlsx) workbook of rank-wise test results
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Binary XLSX stream
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+  /teacher/tests/{testId}/export/answer-key:
+    get:
+      summary: Stream formatted official Answer Key PDF for a published or closed test (teacher-only)
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Binary PDF stream
+          content:
+            application/pdf: {}
+        '403': { description: Forbidden }
+        '409': { description: Test is still draft or scheduled }
+  /teacher/attempts/{attemptId}/review:
+    get:
+      summary: Review any finalized student attempt within teacher's owned classrooms
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Detailed teacher review payload }
+        '403': { description: Forbidden }
+        '409': { description: Attempt still in progress }
+
+  /student/classrooms:
+    get:
+      summary: List student's joined classrooms, pending/declined requests, and available tests
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        '200': { description: Student dashboard data }
+  /student/classrooms/join:
+    post:
+      summary: Request to join a classroom using join code
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        '201': { description: Join request created }
+        '404': { description: Invalid join code }
+  /student/classrooms/{classroomId}:
+    get:
+      summary: Get approved classroom details and published/closed tests
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: classroomId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Classroom tests }
+        '403': { description: Membership not approved }
+  /student/tests/{testId}:
+    get:
+      summary: Get test instructions without answer keys
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Test instructions }
+  /student/tests/{testId}/attempts/start:
+    post:
+      summary: Start or resume a timed test attempt (never returns correctOptionIndex)
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Resumed existing attempt }
+        '201': { description: Started new attempt }
+  /student/attempts/{attemptId}:
+    get:
+      summary: Load current attempt state and remaining server time
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Attempt state }
+  /student/attempts/{attemptId}/answers:
+    put:
+      summary: Save answer selection atomically before deadline and finalization
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Answer saved }
+        '409': { description: Expired or already submitted }
+  /student/attempts/{attemptId}/submit:
+    post:
+      summary: Finalize and score attempt idempotently
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Finalized attempt }
+  /student/attempts/{attemptId}/result:
+    get:
+      summary: Get finalized score, own rank, provisional/final status, and privacy-safe Top 3 leaderboard (no answer keys or class list)
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Finalized score and ranking summary }
+        '409': { description: Attempt still in progress }
+  /student/attempts/{attemptId}/review:
+    get:
+      summary: Get detailed question-by-question answer review if finalized and permitted by teacher release policy
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Review payload (or locked status with zero answer keys) }
+        '403': { description: Forbidden }
+        '409': { description: Attempt still in progress }

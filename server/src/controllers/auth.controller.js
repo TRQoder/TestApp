@@ -1,0 +1,132 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { User } from '../models/User.js';
+
+const BCRYPT_ROUNDS = 10;
+const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const signToken = (user) =>
+  jwt.sign(
+    {
+      sub: user._id.toString(),
+      role: user.role,
+    },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn }
+  );
+
+const getCookieOptions = ({ includeMaxAge = true } = {}) => ({
+  httpOnly: true,
+  sameSite: env.cookieSameSite,
+  secure: env.cookieSecure,
+  path: '/',
+  ...(includeMaxAge ? { maxAge: COOKIE_MAX_AGE_MS } : {}),
+});
+
+const setAuthCookie = (res, token) => {
+  res.cookie(env.cookieName, token, getCookieOptions());
+};
+
+export const getAuthOptions = (_req, res) => {
+  res.json({
+    requiresTeacherInviteCode: Boolean(env.teacherInviteCode),
+  });
+};
+
+export const register = async (req, res, next) => {
+  try {
+    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const role = req.body?.role;
+    const inviteCode = typeof req.body?.inviteCode === 'string' ? req.body.inviteCode.trim() : '';
+
+    if (rawName.length < 2 || rawName.length > 80) {
+      return res.status(400).json({ error: 'Full name must be between 2 and 80 characters' });
+    }
+
+    if (!EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+
+    if (role !== 'student' && role !== 'teacher') {
+      return res.status(400).json({ error: 'Role must be student or teacher' });
+    }
+
+    if (role === 'teacher' && env.teacherInviteCode && inviteCode !== env.teacherInviteCode) {
+      return res.status(403).json({ error: 'Valid teacher invite code is required' });
+    }
+
+    const existing = await User.findOne({ email: rawEmail }).select('_id');
+    if (existing) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const user = await User.create({
+      name: rawName,
+      email: rawEmail,
+      passwordHash,
+      role,
+    });
+
+    const token = signToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(201).json({
+      user: user.toSafeObject(),
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+    return next(err);
+  }
+};
+
+export const login = async (req, res, next) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!rawEmail || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const user = await User.findOne({ email: rawEmail }).select('+passwordHash');
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+    if (!passwordMatches) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const token = signToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      user: user.toSafeObject(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const logout = (_req, res) => {
+  res.clearCookie(env.cookieName, getCookieOptions({ includeMaxAge: false }));
+  return res.status(200).json({ message: 'Logged out' });
+};
+
+export const getCurrentUser = (req, res) => {
+  return res.status(200).json({
+    user: req.user,
+  });
+};

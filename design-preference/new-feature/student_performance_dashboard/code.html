@@ -1,0 +1,426 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Performance Dashboard — ClassTest</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'violet-accent': '#7C3AED',
+        'on-violet-accent': '#FFFFFF',
+        'violet-tint': '#F5F3FF',
+        'on-violet-tint': '#4C1D95',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4F46E5',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-tint': '#EEF2FF',
+        'light-on-primary-tint': '#312E81',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#7C3AED',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EDE9FE',
+        'light-on-tertiary-container': '#4C1D95',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#F1F5F9',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#A5B4FC',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-primary-tint': '#1E1B4B',
+        'dark-on-primary-tint': '#E0E7FF',
+        'dark-secondary': '#94A3B8',
+        'dark-on-secondary': '#0F172A',
+        'dark-secondary-container': '#1E293B',
+        'dark-on-secondary-container': '#E2E8F0',
+        'dark-tertiary': '#C4B5FD',
+        'dark-on-tertiary': '#2E1065',
+        'dark-tertiary-container': '#5B21B6',
+        'dark-on-tertiary-container': '#EDE9FE',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0B0F19',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B0F19',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#090D16',
+        'dark-surface-container-low': '#131A2A',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#9FACBF',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#1E293B',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#4338CA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top App Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-2xl mx-auto px-page-margin h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <a href="#student-dashboard" aria-label="Back to dashboard" class="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+          </a>
+          <h1 class="font-headline text-headline-sm text-light-on-surface truncate" data-design-text-token="headline-sm">Student performance</h1>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-light-primary-tint text-light-on-primary-tint font-label text-label-md shrink-0" data-design-text-token="label-md">Class 10A</span>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-2xl mx-auto px-page-margin py-6 flex flex-col gap-5">
+      <!-- Student Profile Card -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-4 flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-full bg-gradient-to-br from-light-primary to-violet-accent text-light-on-primary flex items-center justify-center font-title text-title-md shrink-0">
+          AV
+        </div>
+        <div class="flex flex-col min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-title text-title-lg text-light-on-surface truncate" data-design-text-token="title-lg">Ananya Verma</h2>
+            <span class="font-mono text-mono-sm text-light-primary shrink-0" data-design-text-token="mono-sm">#10A-04</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Class 10A — Physics &amp; Mathematics</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">ananya.v10a@oakridgeschool.edu</span>
+        </div>
+      </section>
+
+      <!-- Key Metrics Bento Grid -->
+      <section class="flex flex-col gap-3" aria-label="Performance summary metrics">
+        <!-- Featured Accuracy Card -->
+        <div class="bg-gradient-to-br from-light-primary to-violet-accent text-light-on-primary rounded-md shadow-sm p-4 flex items-center justify-between gap-3">
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-primary/90" data-design-text-token="label-md">Overall accuracy</span>
+            <span class="font-headline text-headline-lg-mobile text-light-on-primary tabular-nums" data-design-text-token="headline-lg-mobile">86.4%</span>
+          </div>
+          <div class="text-right flex flex-col gap-0.5">
+            <span class="font-label text-label-sm text-light-on-primary/90" data-design-text-token="label-sm">172 of 199 answered</span>
+            <span class="font-mono text-mono-sm text-light-on-primary tabular-nums" data-design-text-token="mono-sm">+4.2% vs last month</span>
+          </div>
+        </div>
+
+        <!-- 2x2 Secondary Metrics -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-3.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total tests</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">12</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-3.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Attempted</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">11</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-3.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Average score</span>
+            <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">84%</span>
+          </div>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-3.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Highest score</span>
+            <span class="font-headline text-headline-md text-success tabular-nums" data-design-text-token="headline-md">95%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Trend Line Chart -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Performance trend</h2>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Last 6 tests</span>
+        </div>
+
+        <svg class="w-full h-36" viewBox="0 0 320 120" role="img" aria-label="Score trend line chart showing steady improvement from 68% to 90%">
+          <defs>
+            <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4338CA" stop-opacity="0.22"></stop>
+              <stop offset="100%" stop-color="#4338CA" stop-opacity="0.0"></stop>
+            </linearGradient>
+          </defs>
+          <!-- Horizontal gridlines -->
+          <line x1="24" y1="20" x2="304" y2="20" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+          <line x1="24" y1="55" x2="304" y2="55" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+          <line x1="24" y1="90" x2="304" y2="90" stroke="#E2E8F0"></line>
+          <!-- Y-axis labels -->
+          <text x="4" y="24" fill="#475569" font-size="10" font-family="JetBrains Mono, monospace">100</text>
+          <text x="8" y="59" fill="#475569" font-size="10" font-family="JetBrains Mono, monospace">75</text>
+          <text x="8" y="94" fill="#475569" font-size="10" font-family="JetBrains Mono, monospace">50</text>
+          <!-- Area under line -->
+          <polygon points="36,68 88,58 140,49 192,40 244,34 296,29 296,90 36,90" fill="url(#trendFill)"></polygon>
+          <!-- Trend polyline -->
+          <polyline fill="none" stroke="#4338CA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="36,68 88,58 140,49 192,40 244,34 296,29"></polyline>
+          <!-- Data points -->
+          <circle cx="36" cy="68" r="4" fill="#FFFFFF" stroke="#4338CA" stroke-width="2"></circle>
+          <circle cx="88" cy="58" r="4" fill="#FFFFFF" stroke="#4338CA" stroke-width="2"></circle>
+          <circle cx="140" cy="49" r="4" fill="#FFFFFF" stroke="#4338CA" stroke-width="2"></circle>
+          <circle cx="192" cy="40" r="4" fill="#FFFFFF" stroke="#4338CA" stroke-width="2"></circle>
+          <circle cx="244" cy="34" r="4" fill="#FFFFFF" stroke="#4338CA" stroke-width="2"></circle>
+          <circle cx="296" cy="29" r="4.5" fill="#7C3AED" stroke="#FFFFFF" stroke-width="2"></circle>
+          <!-- X-axis labels -->
+          <text x="28" y="108" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, sans-serif">T1</text>
+          <text x="80" y="108" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, sans-serif">T2</text>
+          <text x="132" y="108" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, sans-serif">T3</text>
+          <text x="184" y="108" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, sans-serif">T4</text>
+          <text x="236" y="108" fill="#475569" font-size="10" font-family="Plus Jakarta Sans, sans-serif">T5</text>
+          <text x="288" y="108" fill="#4338CA" font-size="10" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">T6</text>
+        </svg>
+      </section>
+
+      <!-- Answer Distribution Donut Chart -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Answer distribution</h2>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">200 questions</span>
+        </div>
+
+        <div class="flex items-center gap-5">
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100" role="img" aria-label="Answer distribution donut chart: 86% correct, 9% incorrect, 5% skipped">
+              <circle cx="50" cy="50" r="38" fill="none" stroke="#E2E8F0" stroke-width="12"></circle>
+              <circle cx="50" cy="50" r="38" fill="none" stroke="#16A34A" stroke-width="12" stroke-dasharray="205 239" stroke-dashoffset="0"></circle>
+              <circle cx="50" cy="50" r="38" fill="none" stroke="#DC2626" stroke-width="12" stroke-dasharray="21 239" stroke-dashoffset="-205"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">86%</span>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                Correct
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">172 (86%)</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-light-error shrink-0"></span>
+                Incorrect
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">18 (9%)</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-light-outline-variant shrink-0"></span>
+                Skipped
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">10 (5%)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subject-wise Performance -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-4 flex flex-col gap-3">
+        <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Subject performance</h2>
+
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Physics (6 tests)</span>
+              <span class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">88%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-2 rounded-full bg-gradient-to-r from-light-primary to-violet-accent w-11/12"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Mathematics (3 tests)</span>
+              <span class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">82%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-2 rounded-full bg-light-primary w-4/5"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Chemistry (2 tests)</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">79%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-2 rounded-full bg-violet-accent w-3/4"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Complete Test History -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Test history</h2>
+          <span class="font-label text-label-md text-light-on-surface-variant tabular-nums" data-design-text-token="label-md">11 completed</span>
+        </div>
+
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm divide-y divide-light-outline-variant">
+          <article class="p-4 flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Motion &amp; Laws Unit Test</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Physics · Oct 24 · 18 / 20 (90%)</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Released</span>
+              <a href="#student-answer-review" class="min-h-[36px] px-3 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container inline-flex items-center transition duration-state-change ease-state-change">
+                <span data-design-text-token="label-md">Review</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="p-4 flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Quadratic Equations Quiz</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Mathematics · Oct 18 · 19 / 20 (95%)</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Released</span>
+              <a href="#student-answer-review" class="min-h-[36px] px-3 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container inline-flex items-center transition duration-state-change ease-state-change">
+                <span data-design-text-token="label-md">Review</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="p-4 flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Atomic Structure Checkpoint</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Chemistry · Oct 12 · 16 / 20 (80%)</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Locked</span>
+              <a href="#student-answer-review" aria-label="View locked review status" class="min-h-[36px] px-3 py-1.5 rounded bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-md inline-flex items-center">
+                <span data-design-text-token="label-md">Locked</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="p-4 flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Kinematics Diagnostic</h3>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Physics · Oct 04 · 9 / 10 (90%)</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Released</span>
+              <a href="#student-answer-review" class="min-h-[36px] px-3 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container inline-flex items-center transition duration-state-change ease-state-change">
+                <span data-design-text-token="label-md">Review</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,422 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Answer Review — ClassTest</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'violet-accent': '#7C3AED',
+        'on-violet-accent': '#FFFFFF',
+        'violet-tint': '#F5F3FF',
+        'on-violet-tint': '#4C1D95',
+        'light-primary': '#4338CA',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4F46E5',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-tint': '#EEF2FF',
+        'light-on-primary-tint': '#312E81',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E8F0',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#7C3AED',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#EDE9FE',
+        'light-on-tertiary-container': '#4C1D95',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#F1F5F9',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#A5B4FC',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-primary-tint': '#1E1B4B',
+        'dark-on-primary-tint': '#E0E7FF',
+        'dark-secondary': '#94A3B8',
+        'dark-on-secondary': '#0F172A',
+        'dark-secondary-container': '#1E293B',
+        'dark-on-secondary-container': '#E2E8F0',
+        'dark-tertiary': '#C4B5FD',
+        'dark-on-tertiary': '#2E1065',
+        'dark-tertiary-container': '#5B21B6',
+        'dark-on-tertiary-container': '#EDE9FE',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0B0F19',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B0F19',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#090D16',
+        'dark-surface-container-low': '#131A2A',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#9FACBF',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#1E293B',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#4338CA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Sticky Read-Only Review Header (no timer or submission controls) -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-3xl mx-auto px-page-margin py-3 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a href="#student-result" aria-label="Back to test result" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+          </a>
+          <div class="flex flex-col min-w-0">
+            <h1 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Motion &amp; Laws Unit Test</h1>
+            <span class="font-label text-label-sm text-light-on-surface-variant truncate" data-design-text-token="label-sm">Read-only answer review</span>
+          </div>
+        </div>
+
+        <!-- State Switcher: Released / Locked (for inspecting both states) -->
+        <div role="group" aria-label="Answer release state" class="inline-flex p-0.5 rounded bg-light-surface-container border border-light-outline-variant shrink-0">
+          <button type="button" id="btn-state-released" onclick="setReviewMode(&#39;released&#39;)" class="px-2.5 py-1 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-label text-label-sm transition duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">Released</span>
+          </button>
+          <button type="button" id="btn-state-locked" onclick="setReviewMode(&#39;locked&#39;)" class="px-2.5 py-1 rounded text-light-on-surface-variant font-label text-label-sm transition duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">Locked</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Color-Coded Question Navigator (visible in Released mode) -->
+      <nav id="review-nav" aria-label="Question review navigation" class="max-w-3xl mx-auto px-page-margin py-2.5 border-t border-light-outline-variant">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button type="button" onclick="loadReviewQuestion(1)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">1</button>
+          <button type="button" onclick="loadReviewQuestion(2)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">2</button>
+          <button type="button" onclick="loadReviewQuestion(3)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">3</button>
+          <button type="button" onclick="loadReviewQuestion(4)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">4</button>
+          <button type="button" onclick="loadReviewQuestion(5)" aria-current="step" class="rev-pill w-9 h-9 rounded-full bg-light-error text-light-on-error shadow-sm font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">5</button>
+          <button type="button" onclick="loadReviewQuestion(6)" class="rev-pill w-9 h-9 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">6</button>
+          <button type="button" onclick="loadReviewQuestion(7)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">7</button>
+          <button type="button" onclick="loadReviewQuestion(8)" class="rev-pill w-9 h-9 rounded-full bg-success-container text-on-success-container border border-success font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change">8</button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Released Review Content -->
+    <main id="released-content" class="flex-1 w-full max-w-3xl mx-auto px-page-margin py-5 flex flex-col gap-4">
+      <!-- Marks & Breakdown Summary Strip -->
+      <section class="grid grid-cols-4 gap-2" aria-label="Answer review summary">
+        <div class="bg-light-primary-tint border border-light-outline-variant rounded-md p-2.5 flex flex-col items-center text-center gap-0.5">
+          <span class="font-label text-label-sm text-light-on-primary-tint" data-design-text-token="label-sm">Marks</span>
+          <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">18/20</span>
+        </div>
+        <div class="bg-success-container border border-light-outline-variant rounded-md p-2.5 flex flex-col items-center text-center gap-0.5">
+          <span class="font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">Correct</span>
+          <span class="font-mono text-mono-md text-on-success-container tabular-nums" data-design-text-token="mono-md">18</span>
+        </div>
+        <div class="bg-light-error-container border border-light-outline-variant rounded-md p-2.5 flex flex-col items-center text-center gap-0.5">
+          <span class="font-label text-label-sm text-light-on-error-container" data-design-text-token="label-sm">Incorrect</span>
+          <span class="font-mono text-mono-md text-light-on-error-container tabular-nums" data-design-text-token="mono-md">1</span>
+        </div>
+        <div class="bg-light-surface-container border border-light-outline-variant rounded-md p-2.5 flex flex-col items-center text-center gap-0.5">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Skipped</span>
+          <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">1</span>
+        </div>
+      </section>
+
+      <!-- Question Counter + Result Status Badge -->
+      <div class="flex items-center justify-between gap-2">
+        <span id="rev-q-counter" class="font-label text-label-lg text-light-primary tabular-nums" data-design-text-token="label-lg">Question 5 of 20</span>
+        <span id="rev-q-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md" data-design-text-token="label-md">Incorrect · 0 / 1 mark</span>
+      </div>
+
+      <!-- Read-Only Question Card -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-sm p-5 flex flex-col gap-4">
+        <h2 id="rev-q-stem" class="font-title text-title-lg text-light-on-surface text-pretty" data-design-text-token="title-lg">
+          Which law explains why passengers lurch forward when a moving bus stops suddenly?
+        </h2>
+
+        <div id="rev-options-list" class="flex flex-col gap-3">
+          <!-- Option A (Incorrectly selected in Q5) -->
+          <div class="w-full min-h-[52px] p-3.5 rounded-md border-2 border-light-error bg-light-error-container flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-8 h-8 rounded-full bg-light-error text-light-on-error font-mono text-mono-sm inline-flex items-center justify-center shrink-0">A</span>
+              <span class="font-body text-body-lg text-light-on-surface" data-design-text-token="body-lg">Newton&#39;s Second Law</span>
+            </div>
+            <span class="font-label text-label-sm text-light-on-error-container shrink-0" data-design-text-token="label-sm">Your answer</span>
+          </div>
+
+          <!-- Option B (Correct answer) -->
+          <div class="w-full min-h-[52px] p-3.5 rounded-md border-2 border-success bg-success-container flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-8 h-8 rounded-full bg-success text-on-success font-mono text-mono-sm inline-flex items-center justify-center shrink-0">B</span>
+              <span class="font-body text-body-lg text-light-on-surface" data-design-text-token="body-lg">Newton&#39;s First Law (Inertia)</span>
+            </div>
+            <span class="font-label text-label-sm text-on-success-container shrink-0" data-design-text-token="label-sm">Correct</span>
+          </div>
+
+          <!-- Option C (Neutral) -->
+          <div class="w-full min-h-[52px] p-3.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex items-center gap-3">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm inline-flex items-center justify-center shrink-0">C</span>
+            <span class="font-body text-body-lg text-light-on-surface" data-design-text-token="body-lg">Newton&#39;s Third Law</span>
+          </div>
+
+          <!-- Option D (Neutral) -->
+          <div class="w-full min-h-[52px] p-3.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex items-center gap-3">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm inline-flex items-center justify-center shrink-0">D</span>
+            <span class="font-body text-body-lg text-light-on-surface" data-design-text-token="body-lg">Law of Gravitation</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Locked Answer Review State -->
+    <main id="locked-content" class="hidden flex-1 w-full max-w-xl mx-auto px-page-margin py-8 flex flex-col justify-center">
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 flex flex-col items-center text-center gap-4">
+        <div class="w-14 h-14 rounded-full bg-light-primary-tint text-light-primary flex items-center justify-center">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Class 10A — Physics</span>
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Answers not released yet</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Mr. Rajesh Sharma has not released the answer key for this test yet. Your score is recorded and you can review every question once answers are unlocked.
+          </p>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-3 pt-2 border-t border-light-outline-variant">
+          <div class="bg-light-surface-container-low rounded p-3 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Your score</span>
+            <span class="font-title text-title-md text-light-primary tabular-nums" data-design-text-token="title-md">18 / 20 (90%)</span>
+          </div>
+          <div class="bg-light-surface-container-low rounded p-3 flex flex-col gap-0.5">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Release status</span>
+            <span class="font-title text-title-md text-warning" data-design-text-token="title-md">Pending</span>
+          </div>
+        </div>
+
+        <a href="#student-result" class="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded bg-light-primary text-light-on-primary shadow-sm hover:bg-light-primary-container transition duration-state-change ease-state-change">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Back to result</span>
+        </a>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Read-Only Navigation Bar (no submit button) -->
+    <footer id="review-footer" class="fixed bottom-0 inset-x-0 z-20 bg-light-surface border-t border-light-outline-variant">
+      <div class="max-w-3xl mx-auto px-page-margin py-3 flex items-center justify-between gap-3">
+        <button type="button" onclick="stepQuestion(-1)" class="flex-1 min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low inline-flex items-center justify-center gap-1 transition duration-state-change ease-state-change">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+          <span data-design-text-token="label-lg">Previous</span>
+        </button>
+
+        <button type="button" onclick="stepQuestion(1)" class="flex-1 min-h-[44px] px-4 py-2 rounded bg-light-primary text-light-on-primary shadow-sm font-label text-label-lg hover:bg-light-primary-container inline-flex items-center justify-center gap-1 transition duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">Next</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const reviewQuestions = {
+      4: {
+        status: 'correct',
+        stem: 'A body of mass 4 kg accelerates at 3 m/s². What is the net force acting on it?',
+        options: ['7 N', '12 N', '1.33 N', '16 N'],
+        selected: 1,
+        correct: 1
+      },
+      5: {
+        status: 'incorrect',
+        stem: 'Which law explains why passengers lurch forward when a moving bus stops suddenly?',
+        options: ["Newton's Second Law", "Newton's First Law (Inertia)", "Newton's Third Law", 'Law of Gravitation'],
+        selected: 0,
+        correct: 1
+      },
+      6: {
+        status: 'skipped',
+        stem: 'What is the momentum of a 2 kg object moving at a uniform velocity of 5 m/s?',
+        options: ['2.5 kg·m/s', '7 kg·m/s', '10 kg·m/s', '20 kg·m/s'],
+        selected: -1,
+        correct: 2
+      }
+    };
+
+    let currentQ = 5;
+
+    function loadReviewQuestion(num) {
+      currentQ = num;
+      const data = reviewQuestions[num] || reviewQuestions[4];
+      document.getElementById('rev-q-counter').textContent = 'Question ' + num + ' of 20';
+      document.getElementById('rev-q-stem').textContent = data.stem;
+
+      const badge = document.getElementById('rev-q-badge');
+      if (data.status === 'correct') {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md';
+        badge.textContent = 'Correct · 1 / 1 mark';
+      } else if (data.status === 'incorrect') {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md';
+        badge.textContent = 'Incorrect · 0 / 1 mark';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-md';
+        badge.textContent = 'Skipped · 0 / 1 mark';
+      }
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const list = document.getElementById('rev-options-list');
+      list.innerHTML = data.options.map((text, idx) => {
+        const isCorrect = idx === data.correct;
+        const isSelected = idx === data.selected;
+        if (isCorrect) {
+          return '<div class="w-full min-h-[52px] p-3.5 rounded-md border-2 border-success bg-success-container flex items-center justify-between gap-3">' +
+            '<div class="flex items-center gap-3 min-w-0">' +
+            '<span class="w-8 h-8 rounded-full bg-success text-on-success font-mono text-mono-sm inline-flex items-center justify-center shrink-0">' + letters[idx] + '</span>' +
+            '<span class="font-body text-body-lg text-light-on-surface">' + text + '</span></div>' +
+            '<span class="font-label text-label-sm text-on-success-container shrink-0">' + (isSelected ? 'Your answer · Correct' : 'Correct') + '</span></div>';
+        }
+        if (isSelected && !isCorrect) {
+          return '<div class="w-full min-h-[52px] p-3.5 rounded-md border-2 border-light-error bg-light-error-container flex items-center justify-between gap-3">' +
+            '<div class="flex items-center gap-3 min-w-0">' +
+            '<span class="w-8 h-8 rounded-full bg-light-error text-light-on-error font-mono text-mono-sm inline-flex items-center justify-center shrink-0">' + letters[idx] + '</span>' +
+            '<span class="font-body text-body-lg text-light-on-surface">' + text + '</span></div>' +
+            '<span class="font-label text-label-sm text-light-on-error-container shrink-0">Your answer</span></div>';
+        }
+        const neutralBg = data.status === 'skipped' ? 'bg-light-surface-container-low' : 'bg-light-surface-container-lowest';
+        return '<div class="w-full min-h-[52px] p-3.5 rounded-md border border-light-outline-variant ' + neutralBg + ' flex items-center gap-3">' +
+          '<span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm inline-flex items-center justify-center shrink-0">' + letters[idx] + '</span>' +
+          '<span class="font-body text-body-lg text-light-on-surface">' + text + '</span></div>';
+      }).join('');
+    }
+
+    function stepQuestion(delta) {
+      const next = Math.max(1, Math.min(8, currentQ + delta));
+      loadReviewQuestion(next);
+    }
+
+    function setReviewMode(mode) {
+      const isReleased = mode === 'released';
+      document.getElementById('released-content').classList.toggle('hidden', !isReleased);
+      document.getElementById('review-nav').classList.toggle('hidden', !isReleased);
+      document.getElementById('review-footer').classList.toggle('hidden', !isReleased);
+      document.getElementById('locked-content').classList.toggle('hidden', isReleased);
+
+      const relBtn = document.getElementById('btn-state-released');
+      const lockBtn = document.getElementById('btn-state-locked');
+      if (isReleased) {
+        relBtn.className = 'px-2.5 py-1 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-label text-label-sm transition duration-state-change ease-state-change';
+        lockBtn.className = 'px-2.5 py-1 rounded text-light-on-surface-variant font-label text-label-sm transition duration-state-change ease-state-change';
+      } else {
+        lockBtn.className = 'px-2.5 py-1 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-label text-label-sm transition duration-state-change ease-state-change';
+        relBtn.className = 'px-2.5 py-1 rounded text-light-on-surface-variant font-label text-label-sm transition duration-state-change ease-state-change';
+      }
+    }
+  </script>
+
+
+</body></html>
