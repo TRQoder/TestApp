@@ -2,10 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import AppHeader from '../components/AppHeader';
+import OfflineScreen from '../components/OfflineScreen';
+import { CardListSkeleton } from '../components/SkeletonLoaders';
 import { useAuth } from '../context/AuthContext';
+import { usePwa } from '../context/PwaContext';
 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
+  const { isOnline } = usePwa();
   const [approvedClassrooms, setApprovedClassrooms] = useState([]);
   const [availableTests, setAvailableTests] = useState([]);
   const [pendingRequests, setPendingRequests] = useState([]);
@@ -47,10 +51,10 @@ export default function StudentDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-light-background">
+    <div className="min-h-dvh flex flex-col bg-light-background">
       <AppHeader />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-page-margin py-6 flex flex-col gap-6">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-page-margin py-6 flex flex-col gap-6 animate-enter">
         <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
@@ -71,14 +75,20 @@ export default function StudentDashboardPage() {
           </Link>
         </section>
 
-        {error && (
+        {error && !isOnline && approvedClassrooms.length === 0 ? (
+          <OfflineScreen
+            title="Unable to load your classrooms offline"
+            description="Connect to the internet to see open tests, timers, and joined classrooms."
+            onRetry={fetchClassrooms}
+          />
+        ) : error ? (
           <div
             role="alert"
             className="p-3 rounded bg-light-error-container text-light-on-error-container font-body text-body-sm"
           >
             {error}
           </div>
-        )}
+        ) : null}
 
         {availableTests.length > 0 && (
           <section className="flex flex-col gap-3">
@@ -134,9 +144,7 @@ export default function StudentDashboardPage() {
           </div>
 
           {loading ? (
-            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 font-body text-body-md text-light-on-surface-variant">
-              Loading classrooms...
-            </div>
+            <CardListSkeleton count={2} />
           ) : approvedClassrooms.length === 0 ? (
             <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-2">
               <p className="font-title text-title-md text-light-on-surface">

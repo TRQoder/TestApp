@@ -72,8 +72,8 @@ export default function QuestionWorkspace({
   };
 
   return (
-    <div className="min-h-screen flex flex-col pb-24 bg-light-background">
-      <header className="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
+    <div className="min-h-dvh flex flex-col pb-24 bg-light-background">
+      <header className="sticky top-0 z-20 bg-light-surface/95 backdrop-blur border-b border-light-outline-variant pt-safe">
         <div className="max-w-3xl mx-auto px-page-margin py-3 flex items-center justify-between gap-2.5">
           {headerLeft}
           {headerRight}
@@ -99,7 +99,7 @@ export default function QuestionWorkspace({
                 type="button"
                 onClick={() => onSelectQuestion(idx)}
                 aria-current={idx === currentIndex ? 'step' : undefined}
-                className={`w-9 h-9 rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change ${
+                className={`min-w-[40px] h-10 sm:min-w-[36px] sm:h-9 rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change active:scale-95 ${
                   isReview ? getReviewPillStyle(q, idx) : getAttemptPillStyle(q, idx)
                 }`}
               >
@@ -215,7 +215,7 @@ export default function QuestionWorkspace({
                         role="radio"
                         aria-checked={selected}
                         onClick={() => onSelectOption(currentQuestion.id, optIdx)}
-                        className={`w-full min-h-[52px] p-3.5 rounded-md text-left flex items-center gap-3 transition duration-state-change ease-state-change ${
+                        className={`w-full min-h-[54px] p-3.5 rounded-md text-left flex items-center gap-3 transition duration-state-change ease-state-change active:scale-[0.99] ${
                           selected
                             ? 'border-2 border-light-primary bg-light-primary-tint'
                             : 'border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary'
@@ -243,7 +243,7 @@ export default function QuestionWorkspace({
         )}
       </main>
 
-      <footer className="fixed bottom-0 inset-x-0 z-20 bg-light-surface border-t border-light-outline-variant">
+      <footer className="fixed bottom-0 inset-x-0 z-20 bg-light-surface/95 backdrop-blur border-t border-light-outline-variant pb-safe">
         <div className="max-w-3xl mx-auto px-page-margin py-3 flex items-center justify-between gap-2.5">
           <button
             type="button"
@@ -251,7 +251,7 @@ export default function QuestionWorkspace({
             onClick={onPrevious}
             className={`${
               isReview ? 'flex-1 justify-center' : ''
-            } min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low disabled:opacity-50 inline-flex items-center gap-1 transition duration-state-change ease-state-change`}
+            } min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low disabled:opacity-50 inline-flex items-center gap-1 transition duration-state-change ease-state-change active:scale-[0.98]`}
           >
             <svg
               className="w-4 h-4"
@@ -273,7 +273,7 @@ export default function QuestionWorkspace({
               type="button"
               disabled={submitting}
               onClick={onRequestSubmit}
-              className="min-h-[44px] px-4 py-2 rounded bg-light-primary-tint text-light-on-primary-tint border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container disabled:opacity-60 transition duration-state-change ease-state-change"
+              className="min-h-[44px] px-4 py-2 rounded bg-light-primary-tint text-light-on-primary-tint border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container disabled:opacity-60 transition duration-state-change ease-state-change active:scale-[0.98]"
             >
               Submit test
             </button>
@@ -285,7 +285,7 @@ export default function QuestionWorkspace({
             onClick={onNext}
             className={`${
               isReview ? 'flex-1 justify-center' : ''
-            } min-h-[44px] px-4 py-2 rounded bg-light-primary text-light-on-primary shadow-sm font-label text-label-lg hover:bg-light-primary-container disabled:opacity-50 inline-flex items-center gap-1 transition duration-state-change ease-state-change`}
+            } min-h-[44px] px-4 py-2 rounded bg-light-primary text-light-on-primary shadow-sm font-label text-label-lg hover:bg-light-primary-container disabled:opacity-50 inline-flex items-center gap-1 transition duration-state-change ease-state-change active:scale-[0.98]`}
           >
             <span>Next</span>
             <svg

@@ -514,7 +514,7 @@ export default function TestEditorPage() {
       </main>
 
       {!loading && !isLocked && (
-        <footer className="fixed bottom-0 inset-x-0 z-20 bg-light-surface border-t border-light-outline-variant">
+        <footer className="fixed bottom-0 inset-x-0 z-20 bg-light-surface/95 backdrop-blur border-t border-light-outline-variant pb-safe">
           <div className="max-w-3xl mx-auto px-page-margin py-3 flex flex-wrap items-center gap-2.5">
             <button
               type="button"

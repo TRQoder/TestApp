@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import QuestionWorkspace from '../components/QuestionWorkspace';
+import { PageSkeleton } from '../components/SkeletonLoaders';
+import { usePwa } from '../context/PwaContext';
 
 const formatCountdown = (ms) => {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
@@ -20,16 +22,19 @@ const formatCountdown = (ms) => {
 export default function TestAttemptPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
+  const { setExamLock } = usePwa();
 
   const [test, setTest] = useState(null);
   const [answers, setAnswers] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [remainingMs, setRemainingMs] = useState(null);
   const [saveState, setSaveState] = useState('saved');
+  const [pendingCount, setPendingCount] = useState(0);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [submitWarning, setSubmitWarning] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,29 +45,70 @@ export default function TestAttemptPage() {
   const inFlightCountRef = useRef(0);
   const questionSeqRef = useRef(new Map());
   const autoSubmitTriggeredRef = useRef(false);
+  const submittingRef = useRef(false);
+  const channelRef = useRef(null);
 
   const goToResult = useCallback(() => {
+    setExamLock({ active: false, pendingWrites: 0 });
     navigate(`/student/attempts/${attemptId}/result`, { replace: true });
-  }, [attemptId, navigate]);
+  }, [attemptId, navigate, setExamLock]);
+
+  // Keep PWA lifecycle informed about active exam & unsynced answers
+  useEffect(() => {
+    setExamLock({
+      active: Boolean(test) && !loading && !submitting,
+      pendingWrites: pendingCount,
+    });
+  }, [loading, pendingCount, setExamLock, submitting, test]);
+
+  useEffect(
+    () => () => {
+      setExamLock({ active: false, pendingWrites: 0 });
+    },
+    [setExamLock]
+  );
+
+  const updateSaveIndicators = useCallback(() => {
+    const queued = pendingRetriesRef.current.size;
+    setPendingCount(queued);
+    if (queued > 0) {
+      setSaveState(navigator.onLine ? 'failed' : 'queued_offline');
+    } else if (inFlightCountRef.current > 0) {
+      setSaveState('saving');
+    } else {
+      setSaveState('saved');
+    }
+  }, []);
 
   const submitFinalAttempt = useCallback(async () => {
-    if (submitting) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
+    setSubmitWarning('');
+
     try {
       await apiFetch(`/student/attempts/${attemptId}/submit`, {
         method: 'POST',
       });
+      channelRef.current?.postMessage({ type: 'ATTEMPT_SUBMITTED', attemptId });
       goToResult();
     } catch (err) {
-      setError(err.message || 'Unable to submit test');
+      setSubmitWarning(err.message || 'Unable to submit test. Please try again.');
+      submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [attemptId, goToResult, submitting]);
+  }, [attemptId, goToResult]);
 
   const persistAnswer = useCallback(
     async (questionId, selectedOptionIndex) => {
       const nextSeq = (questionSeqRef.current.get(questionId) || 0) + 1;
       questionSeqRef.current.set(questionId, nextSeq);
+
+      if (!navigator.onLine) {
+        pendingRetriesRef.current.set(questionId, selectedOptionIndex);
+        updateSaveIndicators();
+        return;
+      }
 
       inFlightCountRef.current += 1;
       setSaveState('saving');
@@ -79,10 +125,18 @@ export default function TestAttemptPage() {
 
         if (questionSeqRef.current.get(questionId) === nextSeq) {
           pendingRetriesRef.current.delete(questionId);
+          channelRef.current?.postMessage({
+            type: 'ANSWER_SYNCED',
+            attemptId,
+            questionId,
+            selectedOptionIndex,
+          });
         }
       } catch (err) {
         if (err.status === 409) {
           pendingRetriesRef.current.clear();
+          setPendingCount(0);
+          channelRef.current?.postMessage({ type: 'ATTEMPT_SUBMITTED', attemptId });
           goToResult();
           return;
         }
@@ -91,21 +145,44 @@ export default function TestAttemptPage() {
         }
       } finally {
         inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
-        if (pendingRetriesRef.current.size > 0) {
-          setSaveState('failed');
-        } else if (inFlightCountRef.current === 0) {
-          setSaveState('saved');
-        }
+        updateSaveIndicators();
       }
     },
-    [attemptId, goToResult]
+    [attemptId, goToResult, updateSaveIndicators]
   );
 
   const flushPendingRetries = useCallback(async () => {
-    if (pendingRetriesRef.current.size === 0) return;
+    if (pendingRetriesRef.current.size === 0 || !navigator.onLine) return;
     const entries = Array.from(pendingRetriesRef.current.entries());
     await Promise.all(entries.map(([qId, optIdx]) => persistAnswer(qId, optIdx)));
   }, [persistAnswer]);
+
+  const syncWithServer = useCallback(async () => {
+    if (!navigator.onLine) return;
+    try {
+      const data = await apiFetch(`/student/attempts/${attemptId}`);
+      if (data.attempt.status !== 'in_progress') {
+        goToResult();
+        return;
+      }
+      const serverNowMs = new Date(data.attempt.serverNow).getTime();
+      const deadlineMs = new Date(data.attempt.deadlineAt).getTime();
+      clockOffsetMsRef.current = serverNowMs - Date.now();
+      deadlineMsRef.current = deadlineMs;
+      setRemainingMs(Math.max(0, deadlineMs - serverNowMs));
+
+      // Preserve any locally queued unsent answers on top of server state
+      setAnswers((prev) => {
+        const merged = { ...(data.attempt.answers || {}) };
+        for (const [qId, optIdx] of pendingRetriesRef.current.entries()) {
+          merged[qId] = optIdx;
+        }
+        return merged;
+      });
+    } catch {
+      // Ignore background sync errors; timer and retry queue remain active
+    }
+  }, [attemptId, goToResult]);
 
   useEffect(() => {
     let active = true;
@@ -141,12 +218,43 @@ export default function TestAttemptPage() {
     };
   }, [attemptId, goToResult]);
 
+  // Multi-tab / multi-window coordination
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return undefined;
+    const channel = new BroadcastChannel('classtest_attempt_sync');
+    channelRef.current = channel;
+
+    channel.onmessage = (event) => {
+      const msg = event.data;
+      if (!msg || msg.attemptId !== attemptId) return;
+      if (msg.type === 'ATTEMPT_SUBMITTED') {
+        pendingRetriesRef.current.clear();
+        goToResult();
+      } else if (msg.type === 'ANSWER_SYNCED' && msg.questionId) {
+        if (!pendingRetriesRef.current.has(msg.questionId)) {
+          setAnswers((prev) => ({
+            ...prev,
+            [msg.questionId]: msg.selectedOptionIndex,
+          }));
+        }
+      }
+    };
+
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
+  }, [attemptId, goToResult]);
+
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      flushPendingRetries();
+      flushPendingRetries().then(() => syncWithServer());
     };
-    const handleOffline = () => setIsOnline(false);
+    const handleOffline = () => {
+      setIsOnline(false);
+      updateSaveIndicators();
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -154,7 +262,35 @@ export default function TestAttemptPage() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [flushPendingRetries]);
+  }, [flushPendingRetries, syncWithServer, updateSaveIndicators]);
+
+  // Recalculate timer & re-sync with server when PWA returns from background/minimize
+  useEffect(() => {
+    if (loading || !test) return undefined;
+
+    const handleResume = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      const serverEstimatedNow = Date.now() + clockOffsetMsRef.current;
+      const nextRemaining = Math.max(0, deadlineMsRef.current - serverEstimatedNow);
+      setRemainingMs(nextRemaining);
+      if (nextRemaining <= 0 && !autoSubmitTriggeredRef.current && navigator.onLine) {
+        autoSubmitTriggeredRef.current = true;
+        submitFinalAttempt();
+        return;
+      }
+      if (navigator.onLine) {
+        flushPendingRetries();
+        syncWithServer();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+    };
+  }, [flushPendingRetries, loading, submitFinalAttempt, syncWithServer, test]);
 
   useEffect(() => {
     if (loading || !test) return undefined;
@@ -191,26 +327,35 @@ export default function TestAttemptPage() {
   };
 
   const handleConfirmSubmit = async () => {
-    setShowSubmitModal(false);
-    if (pendingRetriesRef.current.size > 0 && navigator.onLine) {
-      await flushPendingRetries();
+    setSubmitWarning('');
+    if (!navigator.onLine) {
+      setSubmitWarning(
+        'You are offline. Reconnect to the internet so all answers can sync before submitting.'
+      );
+      return;
     }
+
+    if (pendingRetriesRef.current.size > 0) {
+      await flushPendingRetries();
+      if (pendingRetriesRef.current.size > 0) {
+        setSubmitWarning(
+          `${pendingRetriesRef.current.size} answer(s) are still pending sync. Please wait a moment and try again.`
+        );
+        return;
+      }
+    }
+
+    setShowSubmitModal(false);
     await submitFinalAttempt();
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-light-background px-page-margin">
-        <span className="font-body text-body-md text-light-on-surface-variant">
-          Loading test attempt...
-        </span>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   if (error || !test) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-light-background px-page-margin">
+      <div className="min-h-dvh flex items-center justify-center bg-light-background px-page-margin">
         <div className="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 flex flex-col gap-3">
           <p className="font-body text-body-md text-light-error">{error || 'Attempt unavailable'}</p>
           <button
@@ -242,6 +387,15 @@ export default function TestAttemptPage() {
             </span>
             <span className="font-label text-label-md text-warning">Saving...</span>
           </>
+        ) : saveState === 'queued_offline' ? (
+          <>
+            <span className="material-symbols-outlined text-warning text-body-md" aria-hidden="true">
+              cloud_off
+            </span>
+            <span className="font-label text-label-md text-warning tabular-nums">
+              Queued ({pendingCount} pending)
+            </span>
+          </>
         ) : saveState === 'failed' ? (
           <>
             <span
@@ -250,8 +404,8 @@ export default function TestAttemptPage() {
             >
               cloud_off
             </span>
-            <span className="font-label text-label-md text-light-error">
-              Save failed — retrying
+            <span className="font-label text-label-md text-light-error tabular-nums">
+              Retrying ({pendingCount} pending)
             </span>
           </>
         ) : (
@@ -306,20 +460,33 @@ export default function TestAttemptPage() {
     </div>
   );
 
-  const offlineNotice = !isOnline ? (
-    <div
-      role="status"
-      className="p-3 rounded-md bg-warning-container text-on-warning-container font-body text-body-sm flex items-center gap-2"
-    >
-      <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
-        wifi_off
-      </span>
-      <span>
-        You appear offline. Your timer keeps running and answers will retry saving automatically
-        once reconnected.
-      </span>
-    </div>
-  ) : null;
+  const offlineNotice =
+    !isOnline || pendingCount > 0 ? (
+      <div
+        role="status"
+        className="p-3 rounded-md bg-warning-container text-on-warning-container font-body text-body-sm flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
+            wifi_off
+          </span>
+          <span>
+            {!isOnline
+              ? 'You appear offline. Your server timer keeps running; selections are queued and will sync automatically when online.'
+              : `${pendingCount} answer(s) pending server sync — retrying automatically.`}
+          </span>
+        </div>
+        {isOnline && pendingCount > 0 && (
+          <button
+            type="button"
+            onClick={flushPendingRetries}
+            className="min-h-[36px] px-2.5 py-1 rounded bg-light-surface text-on-warning-container border border-warning/30 font-label text-label-sm shrink-0"
+          >
+            Sync now
+          </button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <>
@@ -336,18 +503,23 @@ export default function TestAttemptPage() {
         onSelectOption={handleSelectOption}
         onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
         onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
-        onRequestSubmit={() => setShowSubmitModal(true)}
+        onRequestSubmit={() => {
+          setSubmitWarning('');
+          setShowSubmitModal(true);
+        }}
         submitting={submitting}
       />
 
       {showSubmitModal && (
         <div
-          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-end sm:items-center justify-center p-0 sm:p-page-margin"
           role="dialog"
           aria-modal="true"
           aria-labelledby="submit-modal-title"
         >
-          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-md p-5 flex flex-col gap-4">
+          <div className="w-full sm:max-w-sm bg-light-surface-container-lowest border-t sm:border border-light-outline-variant rounded-t-xl sm:rounded-lg shadow-xl p-5 pb-safe flex flex-col gap-4 animate-enter">
+            <div className="w-10 h-1 rounded-full bg-light-outline-variant mx-auto sm:hidden" />
+
             <div className="flex flex-col gap-1.5">
               <h2
                 id="submit-modal-title"
@@ -360,6 +532,16 @@ export default function TestAttemptPage() {
                 you cannot change your answers.
               </p>
             </div>
+
+            {submitWarning && (
+              <div
+                role="alert"
+                className="p-3 rounded bg-light-error-container text-light-on-error-container font-body text-body-sm"
+              >
+                {submitWarning}
+              </div>
+            )}
+
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"

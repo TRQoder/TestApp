@@ -88,7 +88,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center px-page-margin py-8 bg-light-background">
+    <div className="min-h-dvh flex flex-col justify-center px-page-margin py-8 pt-safe pb-safe bg-light-background animate-enter">
       <main className="w-full max-w-md mx-auto flex flex-col gap-6">
         <header className="flex flex-col items-center text-center gap-2">
           <div className="w-12 h-12 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
