@@ -150,12 +150,12 @@ export default function TeacherClassroomPage() {
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 font-body text-body-md text-light-on-surface-variant">
             Loading classroom details...
           </div>
-        ) : error ? (
+        ) : error || !classroom ? (
           <div
             role="alert"
             className="bg-light-error-container text-light-on-error-container rounded-md p-4 font-body text-body-md"
           >
-            {error}
+            {error || 'Classroom details unavailable'}
           </div>
         ) : (
           <>

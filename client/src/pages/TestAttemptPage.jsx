@@ -44,8 +44,8 @@ export default function TestAttemptPage() {
   const deadlineMsRef = useRef(0);
   const clockOffsetMsRef = useRef(0);
   const pendingRetriesRef = useRef(new Map());
-  const inFlightCountRef = useRef(0);
-  const questionSeqRef = useRef(new Map());
+  const desiredAnswerRef = useRef(new Map());
+  const inFlightQuestionsRef = useRef(new Set());
   const autoSubmitTriggeredRef = useRef(false);
   const submittingRef = useRef(false);
   const channelRef = useRef(null);
@@ -75,7 +75,7 @@ export default function TestAttemptPage() {
     setPendingCount(queued);
     if (queued > 0) {
       setSaveState(navigator.onLine ? 'failed' : 'queued_offline');
-    } else if (inFlightCountRef.current > 0) {
+    } else if (inFlightQuestionsRef.current.size > 0 || desiredAnswerRef.current.size > 0) {
       setSaveState('saving');
     } else {
       setSaveState('saved');
@@ -103,50 +103,70 @@ export default function TestAttemptPage() {
 
   const persistAnswer = useCallback(
     async (questionId, selectedOptionIndex) => {
-      const nextSeq = (questionSeqRef.current.get(questionId) || 0) + 1;
-      questionSeqRef.current.set(questionId, nextSeq);
+      desiredAnswerRef.current.set(questionId, selectedOptionIndex);
 
       if (!navigator.onLine) {
         pendingRetriesRef.current.set(questionId, selectedOptionIndex);
+        desiredAnswerRef.current.delete(questionId);
         updateSaveIndicators();
         return;
       }
 
-      inFlightCountRef.current += 1;
+      if (inFlightQuestionsRef.current.has(questionId)) {
+        updateSaveIndicators();
+        return;
+      }
+
+      inFlightQuestionsRef.current.add(questionId);
       setSaveState('saving');
 
       try {
-        const res = await apiFetch(`/student/attempts/${attemptId}/answers`, {
-          method: 'PUT',
-          body: JSON.stringify({ questionId, selectedOptionIndex }),
-        });
+        while (desiredAnswerRef.current.has(questionId)) {
+          if (!navigator.onLine) {
+            pendingRetriesRef.current.set(questionId, desiredAnswerRef.current.get(questionId));
+            desiredAnswerRef.current.delete(questionId);
+            break;
+          }
 
-        if (res?.serverNow) {
-          clockOffsetMsRef.current = new Date(res.serverNow).getTime() - Date.now();
-        }
+          const targetOptionIndex = desiredAnswerRef.current.get(questionId);
+          desiredAnswerRef.current.delete(questionId);
 
-        if (questionSeqRef.current.get(questionId) === nextSeq) {
-          pendingRetriesRef.current.delete(questionId);
-          channelRef.current?.postMessage({
-            type: 'ANSWER_SYNCED',
-            attemptId,
-            questionId,
-            selectedOptionIndex,
-          });
-        }
-      } catch (err) {
-        if (err.status === 409) {
-          pendingRetriesRef.current.clear();
-          setPendingCount(0);
-          channelRef.current?.postMessage({ type: 'ATTEMPT_SUBMITTED', attemptId });
-          goToResult();
-          return;
-        }
-        if (questionSeqRef.current.get(questionId) === nextSeq) {
-          pendingRetriesRef.current.set(questionId, selectedOptionIndex);
+          try {
+            const res = await apiFetch(`/student/attempts/${attemptId}/answers`, {
+              method: 'PUT',
+              body: JSON.stringify({ questionId, selectedOptionIndex: targetOptionIndex }),
+            });
+
+            if (res?.serverNow) {
+              clockOffsetMsRef.current = new Date(res.serverNow).getTime() - Date.now();
+            }
+
+            if (!desiredAnswerRef.current.has(questionId)) {
+              pendingRetriesRef.current.delete(questionId);
+              channelRef.current?.postMessage({
+                type: 'ANSWER_SYNCED',
+                attemptId,
+                questionId,
+                selectedOptionIndex: targetOptionIndex,
+              });
+            }
+          } catch (err) {
+            if (err.status === 409) {
+              desiredAnswerRef.current.clear();
+              pendingRetriesRef.current.clear();
+              setPendingCount(0);
+              channelRef.current?.postMessage({ type: 'ATTEMPT_SUBMITTED', attemptId });
+              goToResult();
+              return;
+            }
+            if (!desiredAnswerRef.current.has(questionId)) {
+              pendingRetriesRef.current.set(questionId, targetOptionIndex);
+            }
+            break;
+          }
         }
       } finally {
-        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+        inFlightQuestionsRef.current.delete(questionId);
         updateSaveIndicators();
       }
     },
@@ -198,7 +218,12 @@ export default function TestAttemptPage() {
     apiFetch(`/student/attempts/${attemptId}`)
       .then((data) => {
         if (!active) return;
+        if (!data?.attempt || !data?.test) {
+          setError('Unable to load test attempt details.');
+          return;
+        }
         if (data.attempt.status !== 'in_progress') {
+          active = false;
           goToResult();
           return;
         }
@@ -364,6 +389,14 @@ export default function TestAttemptPage() {
       return;
     }
 
+    const waitDeadline = Date.now() + 3000;
+    while (
+      (inFlightQuestionsRef.current.size > 0 || desiredAnswerRef.current.size > 0) &&
+      Date.now() < waitDeadline
+    ) {
+      await new Promise((r) => setTimeout(r, 80));
+    }
+
     if (pendingRetriesRef.current.size > 0) {
       await flushPendingRetries();
       if (pendingRetriesRef.current.size > 0) {
@@ -399,9 +432,11 @@ export default function TestAttemptPage() {
     );
   }
 
-  const questions = test.questions || [];
-  const answeredCount = questions.filter((q) => Number.isInteger(answers[q.id])).length;
-  const progressPercent = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
+  const questions = Array.isArray(test.questions) ? test.questions : [];
+  const safeCurrentIndex =
+    questions.length > 0 ? Math.min(Math.max(0, currentIndex), questions.length - 1) : 0;
+  const answeredCount = questions.filter((q) => q && Number.isInteger(answers[q.id])).length;
+  const progressPercent = questions.length > 0 ? ((safeCurrentIndex + 1) / questions.length) * 100 : 0;
   const isCriticalTime = remainingMs !== null && remainingMs <= 30_000;
   const isWarningTime = remainingMs !== null && remainingMs <= 120_000 && !isCriticalTime;
 
@@ -532,13 +567,13 @@ export default function TestAttemptPage() {
             progressPercent={progressPercent}
             topNotice={offlineNotice}
             questions={questions}
-            currentIndex={currentIndex}
+            currentIndex={safeCurrentIndex}
             onSelectQuestion={setCurrentIndex}
             answers={answers}
             onSelectOption={handleSelectOption}
             onClearAnswer={handleClearAnswer}
             onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
-            onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
+            onNext={() => setCurrentIndex((idx) => Math.min(Math.max(0, questions.length - 1), idx + 1))}
             onRequestSubmit={() => {
               setSubmitWarning('');
               setShowSubmitModal(true);
@@ -554,12 +589,12 @@ export default function TestAttemptPage() {
           progressPercent={progressPercent}
           topNotice={offlineNotice}
           questions={questions}
-          currentIndex={currentIndex}
+          currentIndex={safeCurrentIndex}
           onSelectQuestion={setCurrentIndex}
           answers={answers}
           onSelectOption={handleSelectOption}
           onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
-          onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
+          onNext={() => setCurrentIndex((idx) => Math.min(Math.max(0, questions.length - 1), idx + 1))}
           onRequestSubmit={() => {
             setSubmitWarning('');
             setShowSubmitModal(true);

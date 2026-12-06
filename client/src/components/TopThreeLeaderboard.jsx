@@ -27,6 +27,7 @@ export default function TopThreeLeaderboard({
   totalParticipants = null,
 }) {
   const isFinal = rankingStatus === 'final';
+  const safeEntries = Array.isArray(topThree) ? topThree : [];
 
   return (
     <section
@@ -61,13 +62,14 @@ export default function TopThreeLeaderboard({
         </span>
       </div>
 
-      {topThree.length === 0 ? (
+      {safeEntries.length === 0 ? (
         <p className="font-body text-body-md text-light-on-surface-variant py-2">
           Rankings will appear once at least one student completes the test.
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {topThree.map((entry, idx) => {
+          {safeEntries.map((entry, idx) => {
+            if (!entry) return null;
             const style = RANK_STYLES[entry.rank] || RANK_STYLES[3];
             const displayName = entry.studentName || entry.name || 'Student';
             const totalMarks = entry.totalMarks ?? entry.totalQuestions ?? 0;

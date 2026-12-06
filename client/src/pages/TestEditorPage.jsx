@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import {
@@ -39,46 +39,66 @@ export default function TestEditorPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadInitialData = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError('');
-    try {
-      if (isEditing) {
-        const data = await apiFetch(`/teacher/tests/${testId}`);
-        if (data.test.testType === 'PDF') {
-          navigate(`/teacher/tests/${testId}/edit-pdf`, { replace: true });
-          return;
-        }
-        setClassroom(data.classroom);
-        setClassroomId(data.classroom.id);
-        setTitle(data.test.title);
-        setSubject(data.test.subject || '');
-        setDurationMinutes(data.test.durationMinutes);
-        setAnswerReleasePolicy(data.test.answerReleasePolicy || 'manual');
-        setStatus(data.test.status);
-        setScheduledPublishAt(data.test.scheduledPublishAt || null);
-        if (data.test.scheduledPublishAt) {
-          setScheduleInputIST(utcToISTInputValue(data.test.scheduledPublishAt));
-        }
-        setQuestions(
-          data.test.questions.length > 0 ? data.test.questions : [createEmptyQuestion()]
-        );
-      } else {
-        const data = await apiFetch(`/teacher/classrooms/${paramClassroomId}`);
-        setClassroom(data.classroom);
-        setClassroomId(data.classroom.id);
-        setSubject(data.classroom.subject || '');
-      }
-    } catch (err) {
-      setError(err.message || 'Unable to load test editor');
-    } finally {
-      setLoading(false);
-    }
-  }, [isEditing, paramClassroomId, testId]);
 
-  useEffect(() => {
-    loadInitialData();
-  }, [loadInitialData]);
+    const load = async () => {
+      try {
+        if (isEditing) {
+          const data = await apiFetch(`/teacher/tests/${testId}`);
+          if (!active) return;
+          if (!data?.test || !data?.classroom) {
+            setError('Unable to load complete test details.');
+            return;
+          }
+          if (data.test.testType === 'PDF') {
+            active = false;
+            navigate(`/teacher/tests/${testId}/edit-pdf`, { replace: true });
+            return;
+          }
+          setClassroom(data.classroom);
+          setClassroomId(data.classroom.id);
+          setTitle(data.test.title || '');
+          setSubject(data.test.subject || '');
+          setDurationMinutes(data.test.durationMinutes ?? 20);
+          setAnswerReleasePolicy(data.test.answerReleasePolicy || 'manual');
+          setStatus(data.test.status || 'draft');
+          setScheduledPublishAt(data.test.scheduledPublishAt || null);
+          if (data.test.scheduledPublishAt) {
+            setScheduleInputIST(utcToISTInputValue(data.test.scheduledPublishAt));
+          }
+          setQuestions(
+            Array.isArray(data.test.questions) && data.test.questions.length > 0
+              ? data.test.questions
+              : [createEmptyQuestion()]
+          );
+        } else {
+          const data = await apiFetch(`/teacher/classrooms/${paramClassroomId}`);
+          if (!active) return;
+          if (!data?.classroom) {
+            setError('Unable to load classroom details.');
+            return;
+          }
+          setClassroom(data.classroom);
+          setClassroomId(data.classroom.id);
+          setSubject(data.classroom.subject || '');
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load test editor');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [isEditing, navigate, paramClassroomId, testId]);
 
   const isLocked = status === 'published' || status === 'closed';
 
@@ -167,7 +187,10 @@ export default function TestEditorPage() {
       await apiFetch(`/teacher/tests/${saved.id}/publish`, {
         method: 'POST',
       });
-      navigate(`/teacher/classrooms/${classroomId}`, { replace: true });
+      const targetClassroomId = saved.classroomId || classroomId;
+      navigate(targetClassroomId ? `/teacher/classrooms/${targetClassroomId}` : '/teacher', {
+        replace: true,
+      });
     } catch (err) {
       setError(err.message || 'Unable to publish test');
     } finally {

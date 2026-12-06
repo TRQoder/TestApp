@@ -22,7 +22,12 @@ export default function TeacherAttemptReviewPage() {
 
     apiFetch(`/teacher/attempts/${attemptId}/review`)
       .then((res) => {
-        if (active) setReviewData(res);
+        if (!active) return;
+        if (!res?.test || !res?.attempt) {
+          setError('Unable to load complete attempt review.');
+          return;
+        }
+        setReviewData(res);
       })
       .catch((err) => {
         if (active) setError(err.message || 'Unable to load attempt review');
@@ -46,7 +51,7 @@ export default function TeacherAttemptReviewPage() {
     );
   }
 
-  if (error || !reviewData) {
+  if (error || !reviewData?.test || !reviewData?.attempt) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-light-background px-page-margin">
         <div className="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 flex flex-col gap-3">
@@ -65,7 +70,7 @@ export default function TeacherAttemptReviewPage() {
     );
   }
 
-  const { test, attempt, student, questions } = reviewData;
+  const { test, attempt, student, questions = [] } = reviewData;
   const backPath =
     student?.id && test?.classroomId
       ? `/teacher/classrooms/${test.classroomId}/students/${student.id}`

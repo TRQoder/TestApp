@@ -331,6 +331,9 @@ export const getStudentAttemptResult = async (req, res, next) => {
         score: attempt.score,
         totalQuestions: attempt.totalQuestions,
         percentage: attempt.percentage,
+        correctCount: ownRanked?.correctCount ?? attempt.correctCount ?? null,
+        incorrectCount: ownRanked?.incorrectCount ?? attempt.incorrectCount ?? null,
+        skippedCount: ownRanked?.skippedCount ?? attempt.skippedCount ?? null,
         timeTakenSeconds:
           ownRanked?.timeTakenSeconds ?? computeTimeTakenSeconds(attempt, test.durationMinutes),
       },

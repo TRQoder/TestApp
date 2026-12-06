@@ -9,10 +9,25 @@ export default class RouteErrorBoundary extends Component {
   static getDerivedStateFromError(error) {
     const message = String(error?.message || '');
     const isChunkError =
-      /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(
+      /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Load failed/i.test(
         message
       );
     return { hasError: true, isChunkError };
+  }
+
+  componentDidCatch(error, info) {
+    console.error(
+      '[ui] Route render error:',
+      error?.name || 'Error',
+      error?.message || 'Unknown error',
+      info?.componentStack || ''
+    );
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, isChunkError: false });
+    }
   }
 
   render() {
@@ -35,16 +50,27 @@ export default class RouteErrorBoundary extends Component {
             <p className="font-body text-body-md text-light-on-surface-variant">
               {this.state.isChunkError
                 ? 'A newer version of ClassTest was deployed. Reload to load the latest screen.'
-                : 'Unable to render this view cleanly. Reload to continue.'}
+                : 'Unable to render this view cleanly. Try again or reload to continue.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="min-h-[44px] px-5 py-2.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg"
-          >
-            Reload app
-          </button>
+          <div className="flex items-center gap-2.5 w-full">
+            {!this.state.isChunkError && (
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, isChunkError: false })}
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg"
+              >
+                Try again
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex-1 min-h-[44px] px-5 py-2.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg"
+            >
+              Reload app
+            </button>
+          </div>
         </div>
       </div>
     );

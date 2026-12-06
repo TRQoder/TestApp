@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch, apiUpload } from '../api/client';
 import {
@@ -31,6 +31,8 @@ export default function PdfTestEditorPage() {
   const { classroomId: paramClassroomId, testId: paramTestId } = useParams();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const justCreatedIdRef = useRef('');
+  const mountedRef = useRef(true);
 
   const [savedTestId, setSavedTestId] = useState(paramTestId || '');
   const isEditing = Boolean(savedTestId);
@@ -53,6 +55,7 @@ export default function PdfTestEditorPage() {
   const [pdfNonce, setPdfNonce] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [highlightMissing, setHighlightMissing] = useState(false);
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleInputIST, setScheduleInputIST] = useState(() => getDefaultISTScheduleValue(60));
@@ -65,62 +68,104 @@ export default function PdfTestEditorPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     setSavedTestId(paramTestId || '');
   }, [paramTestId]);
 
-  const loadInitialData = useCallback(async () => {
+  useEffect(() => {
+    if (paramTestId && justCreatedIdRef.current === paramTestId) {
+      justCreatedIdRef.current = '';
+      setLoading(false);
+      return undefined;
+    }
+
+    let active = true;
     setLoading(true);
     setError('');
-    try {
-      if (paramTestId) {
-        const data = await apiFetch(`/teacher/tests/${paramTestId}`);
-        if (data.test.testType !== 'PDF') {
-          navigate(`/teacher/tests/${paramTestId}/edit`, { replace: true });
-          return;
-        }
-        setClassroom(data.classroom);
-        setClassroomId(data.classroom.id);
-        setTitle(data.test.title);
-        setSubject(data.test.subject || '');
-        setDurationMinutes(data.test.durationMinutes);
-        setAnswerReleasePolicy(data.test.answerReleasePolicy || 'manual');
-        setStatus(data.test.status);
-        setScheduledPublishAt(data.test.scheduledPublishAt || null);
-        if (data.test.scheduledPublishAt) {
-          setScheduleInputIST(utcToISTInputValue(data.test.scheduledPublishAt));
-        }
-        const loadedQuestions = data.test.questions || [];
-        setTotalQuestionsInput(String(loadedQuestions.length));
-        setAnswerKey(
-          loadedQuestions.map((q) =>
-            Number.isInteger(q.correctOptionIndex) && q.correctOptionIndex >= 0 && q.correctOptionIndex <= 3
-              ? q.correctOptionIndex
-              : null
-          )
-        );
-        setUploadedPdfMeta(data.test.pdf || null);
-        setPendingPdfFile(null);
-        if (data.maxPdfSizeMb) setMaxPdfSizeMb(data.maxPdfSizeMb);
-      } else {
-        const data = await apiFetch(`/teacher/classrooms/${paramClassroomId}`);
-        setClassroom(data.classroom);
-        setClassroomId(data.classroom.id);
-        setSubject(data.classroom.subject || '');
-      }
-    } catch (err) {
-      setError(err.message || 'Unable to load PDF test editor');
-    } finally {
-      setLoading(false);
-    }
-  }, [navigate, paramClassroomId, paramTestId]);
 
-  useEffect(() => {
-    loadInitialData();
-  }, [loadInitialData]);
+    const load = async () => {
+      try {
+        if (paramTestId) {
+          const data = await apiFetch(`/teacher/tests/${paramTestId}`);
+          if (!active) return;
+          if (!data?.test || !data?.classroom) {
+            setError('Unable to load complete PDF test details.');
+            return;
+          }
+          if (data.test.testType !== 'PDF') {
+            active = false;
+            navigate(`/teacher/tests/${paramTestId}/edit`, { replace: true });
+            return;
+          }
+          setClassroom(data.classroom);
+          setClassroomId(data.classroom.id);
+          setTitle(data.test.title || '');
+          setSubject(data.test.subject || '');
+          setDurationMinutes(data.test.durationMinutes ?? 30);
+          setAnswerReleasePolicy(data.test.answerReleasePolicy || 'manual');
+          setStatus(data.test.status || 'draft');
+          setScheduledPublishAt(data.test.scheduledPublishAt || null);
+          if (data.test.scheduledPublishAt) {
+            setScheduleInputIST(utcToISTInputValue(data.test.scheduledPublishAt));
+          }
+          const loadedQuestions = Array.isArray(data.test.questions) ? data.test.questions : [];
+          setTotalQuestionsInput(String(loadedQuestions.length));
+          setAnswerKey(
+            loadedQuestions.map((q) =>
+              Number.isInteger(q?.correctOptionIndex) &&
+              q.correctOptionIndex >= 0 &&
+              q.correctOptionIndex <= 3
+                ? q.correctOptionIndex
+                : null
+            )
+          );
+          setUploadedPdfMeta(data.test.pdf || null);
+          setPendingPdfFile(null);
+          if (data.maxPdfSizeMb) setMaxPdfSizeMb(data.maxPdfSizeMb);
+        } else {
+          const data = await apiFetch(`/teacher/classrooms/${paramClassroomId}`);
+          if (!active) return;
+          if (!data?.classroom) {
+            setError('Unable to load classroom details.');
+            return;
+          }
+          setClassroom(data.classroom);
+          setClassroomId(data.classroom.id);
+          setSubject(data.classroom.subject || '');
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load PDF test editor');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [navigate, paramClassroomId, paramTestId]);
 
   const isLocked = status === 'published' || status === 'closed';
   const hasAttachedPdf = Boolean(uploadedPdfMeta || pendingPdfFile);
-  const configuredCount = answerKey.filter((val) => Number.isInteger(val) && val >= 0 && val <= 3).length;
+  const missingQuestionNumbers = [];
+  for (let i = 0; i < answerKey.length; i += 1) {
+    const val = answerKey[i];
+    if (!Number.isInteger(val) || val < 0 || val > 3) {
+      missingQuestionNumbers.push(i + 1);
+    }
+  }
+  const configuredCount = answerKey.length - missingQuestionNumbers.length;
+  const answerProgressPct =
+    answerKey.length > 0 ? Math.round((configuredCount / answerKey.length) * 100) : 0;
 
   const handleTotalQuestionsChange = (rawVal) => {
     setTotalQuestionsInput(rawVal);
@@ -289,34 +334,40 @@ export default function PdfTestEditorPage() {
     if (answerKey.length < 1) {
       return 'Total number of questions must be at least 1.';
     }
-    const missing = [];
-    for (let i = 0; i < answerKey.length; i += 1) {
-      if (!Number.isInteger(answerKey[i]) || answerKey[i] < 0 || answerKey[i] > 3) {
-        missing.push(`Q${i + 1}`);
-      }
-    }
-    if (missing.length > 0) {
-      const preview = missing.slice(0, 8).join(', ');
-      const more = missing.length > 8 ? ` (+${missing.length - 8} more)` : '';
+    if (missingQuestionNumbers.length > 0) {
+      setHighlightMissing(true);
+      const preview = missingQuestionNumbers
+        .slice(0, 8)
+        .map((n) => `Q${n}`)
+        .join(', ');
+      const more = missingQuestionNumbers.length > 8 ? ` (+${missingQuestionNumbers.length - 8} more)` : '';
       return `Please select the correct answer for every question before continuing. Missing: ${preview}${more}`;
     }
+    setHighlightMissing(false);
     return '';
   };
 
   const handleSaveDraft = async () => {
     setError('');
     setNotice('');
+    setHighlightMissing(false);
     setSaving(true);
     try {
       const saved = await saveDraftInternal();
+      if (!mountedRef.current) return;
+      setStatus(saved.status || 'draft');
+      setScheduledPublishAt(saved.scheduledPublishAt || null);
       setNotice('Draft saved.');
       if (!paramTestId) {
+        justCreatedIdRef.current = saved.id;
         navigate(`/teacher/tests/${saved.id}/edit-pdf`, { replace: true });
       }
     } catch (err) {
-      setError(err.message || 'Unable to save draft');
+      if (mountedRef.current) {
+        setError(err.message || 'Unable to save draft');
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -335,11 +386,17 @@ export default function PdfTestEditorPage() {
       await apiFetch(`/teacher/tests/${saved.id}/publish`, {
         method: 'POST',
       });
-      navigate(`/teacher/classrooms/${classroomId}`, { replace: true });
+      if (!mountedRef.current) return;
+      const targetClassroomId = saved.classroomId || classroomId;
+      navigate(targetClassroomId ? `/teacher/classrooms/${targetClassroomId}` : '/teacher', {
+        replace: true,
+      });
     } catch (err) {
-      setError(err.message || 'Unable to publish PDF test');
+      if (mountedRef.current) {
+        setError(err.message || 'Unable to publish PDF test');
+      }
     } finally {
-      setPublishing(false);
+      if (mountedRef.current) setPublishing(false);
     }
   };
 
@@ -376,17 +433,21 @@ export default function PdfTestEditorPage() {
         method: 'POST',
         body: JSON.stringify({ scheduledPublishAt: utcIso }),
       });
+      if (!mountedRef.current) return;
       setStatus(res.test.status);
       setScheduledPublishAt(res.test.scheduledPublishAt);
       setShowScheduleModal(false);
       setNotice(`Scheduled for ${formatISTDateTime(res.test.scheduledPublishAt)}.`);
       if (!paramTestId) {
+        justCreatedIdRef.current = saved.id;
         navigate(`/teacher/tests/${saved.id}/edit-pdf`, { replace: true });
       }
     } catch (err) {
-      setError(err.message || 'Unable to schedule test');
+      if (mountedRef.current) {
+        setError(err.message || 'Unable to schedule test');
+      }
     } finally {
-      setScheduling(false);
+      if (mountedRef.current) setScheduling(false);
     }
   };
 
@@ -619,18 +680,23 @@ export default function PdfTestEditorPage() {
               </div>
             </section>
 
-            {/* Question Paper PDF Upload & Preview */}
-            <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
+            {/* Question Paper PDF Upload & Preview (Compact Section) */}
+            <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   <h2 className="font-headline text-headline-sm text-light-on-surface">
                     Question paper PDF
                   </h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant">
-                    Upload an unlocked PDF containing your MCQ questions and options (max{' '}
-                    {maxPdfSizeMb} MB).
+                    Unlocked single PDF document up to {maxPdfSizeMb} MB.
                   </p>
                 </div>
+                {uploadingPdf && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-tint text-light-primary font-label text-label-sm">
+                    <span className="w-3 h-3 rounded-full border-2 border-light-primary border-t-transparent animate-spin" />
+                    Uploading PDF...
+                  </span>
+                )}
               </div>
 
               <input
@@ -648,23 +714,30 @@ export default function PdfTestEditorPage() {
                   type="button"
                   disabled={isLocked || uploadingPdf}
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full border-2 border-dashed border-light-outline-variant hover:border-light-primary rounded-md p-6 flex flex-col items-center justify-center gap-2 text-center bg-light-surface-container-low hover:bg-light-primary-tint/40 transition-colors duration-state-change ease-state-change disabled:opacity-60"
+                  className="w-full border-2 border-dashed border-light-outline-variant hover:border-light-primary rounded-md px-4 py-4 flex items-center justify-between gap-3 text-left bg-light-surface-container-low hover:bg-light-primary-tint/40 transition-colors duration-state-change ease-state-change disabled:opacity-60"
                 >
-                  <span className="w-12 h-12 rounded-full bg-light-primary-tint text-light-primary flex items-center justify-center">
-                    <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                      upload_file
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-full bg-light-primary-tint text-light-primary flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                        upload_file
+                      </span>
                     </span>
-                  </span>
-                  <span className="font-title text-title-md text-light-on-surface">
-                    {uploadingPdf ? 'Uploading PDF...' : 'Select question paper PDF'}
-                  </span>
-                  <span className="font-body text-body-sm text-light-on-surface-variant">
-                    PDF up to {maxPdfSizeMb} MB · Single document
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-title text-title-md text-light-on-surface truncate">
+                        {uploadingPdf ? 'Uploading PDF...' : 'Select question paper PDF'}
+                      </span>
+                      <span className="font-body text-body-sm text-light-on-surface-variant">
+                        Tap to browse (.pdf, max {maxPdfSizeMb} MB)
+                      </span>
+                    </div>
+                  </div>
+                  <span className="min-h-[36px] px-3 py-1.5 rounded bg-light-primary text-light-on-primary font-label text-label-md shrink-0 inline-flex items-center">
+                    Choose file
                   </span>
                 </button>
               ) : (
                 <div className="flex flex-col gap-3">
-                  <div className="p-3.5 rounded-md border border-light-outline-variant bg-light-surface-container-low flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="p-3 rounded-md border border-light-outline-variant bg-light-surface-container-low flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-10 h-10 rounded bg-light-primary-tint text-light-primary flex items-center justify-center shrink-0">
                         <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
@@ -686,7 +759,7 @@ export default function PdfTestEditorPage() {
                       <button
                         type="button"
                         onClick={() => setShowPreview((v) => !v)}
-                        className="min-h-[40px] px-3 py-1.5 rounded bg-light-primary-tint text-light-primary border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md inline-flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 py-1.5 rounded bg-light-primary-tint text-light-primary border border-light-outline-variant hover:bg-light-surface-container font-label text-label-md inline-flex items-center gap-1.5 transition-colors duration-state-change ease-state-change"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           {showPreview ? 'visibility_off' : 'visibility'}
@@ -700,7 +773,7 @@ export default function PdfTestEditorPage() {
                             type="button"
                             disabled={uploadingPdf}
                             onClick={() => fileInputRef.current?.click()}
-                            className="min-h-[40px] px-3 py-1.5 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-md disabled:opacity-60"
+                            className="min-h-[38px] px-3 py-1.5 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-md disabled:opacity-60 transition-colors duration-state-change ease-state-change"
                           >
                             {uploadingPdf ? 'Replacing...' : 'Replace'}
                           </button>
@@ -714,7 +787,7 @@ export default function PdfTestEditorPage() {
                                 ? 'Cancel schedule to remove PDF, or use Replace'
                                 : 'Remove question paper PDF'
                             }
-                            className="min-h-[40px] px-3 py-1.5 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md disabled:opacity-50"
+                            className="min-h-[38px] px-3 py-1.5 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md disabled:opacity-50 transition-colors duration-state-change ease-state-change"
                           >
                             Remove
                           </button>
@@ -744,7 +817,7 @@ export default function PdfTestEditorPage() {
             </section>
 
             {/* Dynamic Answer Key Rows */}
-            <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-4">
+            <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-4 flex flex-col gap-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
                   <h2 className="font-headline text-headline-sm text-light-on-surface">
@@ -767,6 +840,35 @@ export default function PdfTestEditorPage() {
                 </span>
               </div>
 
+              {answerKey.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <div className="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-surface-enter ease-surface-enter ${
+                        configuredCount === answerKey.length ? 'bg-success' : 'bg-light-primary'
+                      }`}
+                      style={{ width: `${answerProgressPct}%` }}
+                    />
+                  </div>
+                  {missingQuestionNumbers.length > 0 && (
+                    <p
+                      className={`font-body text-body-sm ${
+                        highlightMissing ? 'text-light-error font-medium' : 'text-light-on-surface-variant'
+                      }`}
+                    >
+                      Missing answers:{' '}
+                      {missingQuestionNumbers
+                        .slice(0, 10)
+                        .map((n) => `Q${n}`)
+                        .join(', ')}
+                      {missingQuestionNumbers.length > 10
+                        ? ` (+${missingQuestionNumbers.length - 10} more)`
+                        : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {answerKey.length === 0 ? (
                 <div className="p-4 rounded bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface-variant">
                   Enter the total number of questions above to generate answer key rows.
@@ -782,6 +884,8 @@ export default function PdfTestEditorPage() {
                         className={`px-3 py-2.5 rounded-md border flex items-center justify-between gap-2 transition-colors duration-state-change ease-state-change ${
                           isConfigured
                             ? 'border-success/40 bg-success-container/25'
+                            : highlightMissing
+                            ? 'border-light-error bg-light-error-container/20'
                             : 'border-light-outline-variant bg-light-surface-container-lowest'
                         }`}
                       >
@@ -803,7 +907,7 @@ export default function PdfTestEditorPage() {
                                 aria-checked={isSelected}
                                 disabled={isLocked}
                                 onClick={() => handleSelectAnswer(qIndex, optIdx)}
-                                className={`w-10 h-10 rounded font-mono text-mono-md transition duration-state-change ease-state-change active:scale-95 disabled:opacity-70 ${
+                                className={`min-w-[44px] h-11 rounded font-mono text-mono-md transition duration-state-change ease-state-change active:scale-95 disabled:opacity-70 ${
                                   isSelected
                                     ? 'bg-success text-on-success border-2 border-success shadow-sm'
                                     : 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary'

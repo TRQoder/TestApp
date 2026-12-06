@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { PwaProvider } from './context/PwaContext';
@@ -59,12 +59,13 @@ function GuestOnlyRoute({ children }) {
 
 function AppShell() {
   const hasBottomNav = useShouldShowBottomNav();
+  const location = useLocation();
 
   return (
     <div className={`min-h-dvh flex flex-col bg-light-background ${hasBottomNav ? 'pb-20 md:pb-0' : ''}`}>
       <NetworkStatusBanner />
       <InstallAppBanner />
-      <RouteErrorBoundary>
+      <RouteErrorBoundary resetKey={`${location.pathname}${location.search}`}>
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route

@@ -19,16 +19,25 @@ export default function StudentResultPage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError('');
     apiFetch(`/student/attempts/${attemptId}/result`)
       .then((res) => {
-        if (active) setResult(res);
+        if (!active) return;
+        if (!res?.test || !res?.attempt) {
+          setError('Unable to load complete test result.');
+          return;
+        }
+        setResult(res);
       })
       .catch((err) => {
+        if (!active) return;
         if (err.status === 409) {
+          active = false;
           navigate(`/student/attempts/${attemptId}`, { replace: true });
           return;
         }
-        if (active) setError(err.message || 'Unable to load test result');
+        setError(err.message || 'Unable to load test result');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -104,12 +113,12 @@ export default function StudentResultPage() {
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 font-body text-body-md text-light-on-surface-variant">
             Loading result...
           </div>
-        ) : error ? (
+        ) : error || !result?.test || !result?.attempt ? (
           <div
             role="alert"
             className="bg-light-error-container text-light-on-error-container rounded-lg p-5 flex flex-col gap-3 font-body text-body-md"
           >
-            <span>{error}</span>
+            <span>{error || 'Test result unavailable'}</span>
             <Link to="/student" className="font-label text-label-md underline">
               Back to dashboard
             </Link>
@@ -118,9 +127,16 @@ export default function StudentResultPage() {
           <>
             <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm p-6 flex flex-col items-center text-center gap-5">
               <div className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-light-primary">
-                  {result.test.classroomName}
-                </span>
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <span className="font-label text-label-md text-light-primary">
+                    {result.test.classroomName}
+                  </span>
+                  {result.test.testType === 'PDF' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm">
+                      PDF
+                    </span>
+                  )}
+                </div>
                 <h2 className="font-headline text-headline-md text-light-on-surface">
                   {result.test.title}
                 </h2>
@@ -191,6 +207,35 @@ export default function StudentResultPage() {
                   </span>
                 </div>
               </div>
+
+              {Number.isInteger(result.attempt.correctCount) && (
+                <div className="w-full grid grid-cols-3 gap-2.5 pt-2 border-t border-light-outline-variant">
+                  <div className="bg-success-container rounded p-2.5 flex flex-col items-center gap-0.5">
+                    <span className="font-label text-label-sm text-on-success-container">
+                      Correct
+                    </span>
+                    <span className="font-mono text-mono-md text-on-success-container tabular-nums">
+                      {result.attempt.correctCount}
+                    </span>
+                  </div>
+                  <div className="bg-light-error-container rounded p-2.5 flex flex-col items-center gap-0.5">
+                    <span className="font-label text-label-sm text-light-on-error-container">
+                      Incorrect
+                    </span>
+                    <span className="font-mono text-mono-md text-light-on-error-container tabular-nums">
+                      {result.attempt.incorrectCount ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-light-surface-container rounded p-2.5 flex flex-col items-center gap-0.5">
+                    <span className="font-label text-label-sm text-light-on-surface-variant">
+                      Unanswered
+                    </span>
+                    <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                      {result.attempt.skippedCount ?? 0}
+                    </span>
+                  </div>
+                </div>
+              )}
             </section>
 
             <TopThreeLeaderboard

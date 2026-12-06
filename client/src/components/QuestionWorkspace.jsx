@@ -16,8 +16,11 @@ export default function QuestionWorkspace({
   submitting = false,
 }) {
   const isReview = mode === 'review';
-  const currentQuestion = questions[currentIndex];
-  const totalCount = questions.length;
+  const safeQuestions = Array.isArray(questions) ? questions : [];
+  const totalCount = safeQuestions.length;
+  const safeIndex = totalCount > 0 ? Math.min(Math.max(0, currentIndex), totalCount - 1) : 0;
+  const currentQuestion = safeQuestions[safeIndex];
+  const currentOptions = Array.isArray(currentQuestion?.options) ? currentQuestion.options : [];
 
   const getAttemptPillStyle = (q, idx) => {
     const isCurrent = idx === currentIndex;
@@ -93,12 +96,12 @@ export default function QuestionWorkspace({
           className="max-w-3xl mx-auto px-page-margin py-2.5 border-t border-light-outline-variant/60"
         >
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {questions.map((q, idx) => (
+            {safeQuestions.map((q, idx) => (
               <button
                 key={q.id || q.questionId || idx}
                 type="button"
                 onClick={() => onSelectQuestion(idx)}
-                aria-current={idx === currentIndex ? 'step' : undefined}
+                aria-current={idx === safeIndex ? 'step' : undefined}
                 className={`min-w-[40px] h-10 sm:min-w-[36px] sm:h-9 rounded-full font-mono text-mono-sm tabular-nums shrink-0 transition duration-state-change ease-state-change active:scale-95 ${
                   isReview ? getReviewPillStyle(q, idx) : getAttemptPillStyle(q, idx)
                 }`}
@@ -118,7 +121,7 @@ export default function QuestionWorkspace({
           <>
             <div className="flex items-center justify-between gap-2">
               <span className="font-label text-label-lg text-light-primary tabular-nums">
-                Question {currentIndex + 1} of {totalCount}
+                Question {safeIndex + 1} of {totalCount}
               </span>
               {isReview ? (
                 getReviewQuestionBadge(currentQuestion)
@@ -136,7 +139,7 @@ export default function QuestionWorkspace({
 
               {isReview ? (
                 <div className="flex flex-col gap-3">
-                  {currentQuestion.options.map((optionText, optIdx) => {
+                  {currentOptions.map((optionText, optIdx) => {
                     const letter = String.fromCharCode(65 + optIdx);
                     const isCorrectOption = optIdx === currentQuestion.correctOptionIndex;
                     const isSelectedOption = optIdx === currentQuestion.selectedOptionIndex;
@@ -205,7 +208,7 @@ export default function QuestionWorkspace({
                 </div>
               ) : (
                 <div role="radiogroup" aria-labelledby="question-stem" className="flex flex-col gap-3">
-                  {currentQuestion.options.map((optionText, optIdx) => {
+                  {currentOptions.map((optionText, optIdx) => {
                     const selected = answers[currentQuestion.id] === optIdx;
                     const letter = String.fromCharCode(65 + optIdx);
                     return (
@@ -247,7 +250,7 @@ export default function QuestionWorkspace({
         <div className="max-w-3xl mx-auto px-page-margin py-3 flex items-center justify-between gap-2.5">
           <button
             type="button"
-            disabled={currentIndex === 0}
+            disabled={safeIndex === 0}
             onClick={onPrevious}
             className={`${
               isReview ? 'flex-1 justify-center' : ''
@@ -281,7 +284,7 @@ export default function QuestionWorkspace({
 
           <button
             type="button"
-            disabled={currentIndex >= totalCount - 1}
+            disabled={safeIndex >= totalCount - 1}
             onClick={onNext}
             className={`${
               isReview ? 'flex-1 justify-center' : ''

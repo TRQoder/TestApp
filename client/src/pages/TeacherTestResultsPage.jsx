@@ -151,12 +151,12 @@ export default function TeacherTestResultsPage() {
           <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 font-body text-body-md text-light-on-surface-variant">
             Loading test results...
           </div>
-        ) : error ? (
+        ) : error || !data || !test || !summary ? (
           <div
             role="alert"
             className="bg-light-error-container text-light-on-error-container rounded-md p-4 font-body text-body-md"
           >
-            {error}
+            {error || 'Test results unavailable'}
           </div>
         ) : (
           <>

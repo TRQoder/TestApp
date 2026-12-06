@@ -65,7 +65,11 @@ function PdfPageCanvas({
         renderTaskRef.current = task;
         await task.promise;
       } catch (err) {
-        if (!cancelled && err?.name !== 'RenderingCancelledException') {
+        if (
+          !cancelled &&
+          err?.name !== 'RenderingCancelledException' &&
+          err?.name !== 'AbortException'
+        ) {
           setPageError(true);
         }
       }
@@ -117,7 +121,8 @@ function PdfPaperViewerBase({
 }) {
   const scrollContainerRef = useRef(null);
   const pageRefs = useRef(new Map());
-  const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1 });
+  const pinchStateRef = useRef({ active: false, startDist: 0, startZoom: 1, previewScale: 1 });
+  const zoomFactorRef = useRef(1);
 
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
@@ -134,6 +139,10 @@ function PdfPaperViewerBase({
   const [errorMsg, setErrorMsg] = useState('');
   const [canRetry, setCanRetry] = useState(true);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    zoomFactorRef.current = zoomFactor;
+  }, [zoomFactor]);
 
   // Measure available width inside scroll viewport without triggering resets on height drags
   useEffect(() => {
@@ -172,12 +181,21 @@ function PdfPaperViewerBase({
     }
 
     const abortController = new AbortController();
-    let activeDoc = null;
+    let activeLoadingTask = null;
     let cancelled = false;
+
+    const destroyTaskSafely = (task) => {
+      if (task && typeof task.destroy === 'function') {
+        Promise.resolve(task.destroy()).catch(() => {});
+      }
+    };
 
     setLoading(true);
     setErrorMsg('');
     setCanRetry(true);
+    setPdfDoc(null);
+    setNumPages(0);
+    setPageSizes([]);
 
     (async () => {
       try {
@@ -195,17 +213,20 @@ function PdfPaperViewerBase({
           data: bytes,
           cMapPacked: true,
         });
+        activeLoadingTask = loadingTask;
 
         const doc = await loadingTask.promise;
         if (cancelled) {
-          doc.destroy().catch(() => {});
+          destroyTaskSafely(loadingTask);
           return;
         }
-        activeDoc = doc;
 
         const firstPage = await doc.getPage(1);
         const firstVp = firstPage.getViewport({ scale: 1 });
-        if (cancelled) return;
+        if (cancelled) {
+          destroyTaskSafely(loadingTask);
+          return;
+        }
 
         setBasePageSize({ width: firstVp.width, height: firstVp.height });
 
@@ -219,7 +240,10 @@ function PdfPaperViewerBase({
             const vp = pg.getViewport({ scale: 1 });
             sizes.push({ width: vp.width, height: vp.height });
           }
-          if (cancelled) return;
+          if (cancelled) {
+            destroyTaskSafely(loadingTask);
+            return;
+          }
         }
 
         setPageSizes(sizes);
@@ -254,9 +278,7 @@ function PdfPaperViewerBase({
     return () => {
       cancelled = true;
       abortController.abort();
-      if (activeDoc) {
-        activeDoc.destroy().catch(() => {});
-      }
+      destroyTaskSafely(activeLoadingTask);
     };
   }, [localFile, pdfUrl, reloadNonce]);
 
@@ -339,7 +361,8 @@ function PdfPaperViewerBase({
           pinchStateRef.current = {
             active: true,
             startDist: dist,
-            startZoom: zoomFactor,
+            startZoom: zoomFactorRef.current,
+            previewScale: 1,
           };
         }
       }
@@ -350,15 +373,20 @@ function PdfPaperViewerBase({
         e.preventDefault();
         const dist = getDistance(e.touches[0], e.touches[1]);
         const ratio = dist / Math.max(10, pinchStateRef.current.startDist);
-        const clampedRatio = clampZoom(pinchStateRef.current.startZoom * ratio) / pinchStateRef.current.startZoom;
+        const clampedRatio =
+          clampZoom(pinchStateRef.current.startZoom * ratio) / pinchStateRef.current.startZoom;
+        pinchStateRef.current.previewScale = clampedRatio;
         setPinchPreviewScale(clampedRatio);
       }
     };
 
     const onTouchEnd = (e) => {
       if (pinchStateRef.current.active && e.touches.length < 2) {
-        const nextZoom = clampZoom(pinchStateRef.current.startZoom * pinchPreviewScale);
+        const nextZoom = clampZoom(
+          pinchStateRef.current.startZoom * pinchStateRef.current.previewScale
+        );
         pinchStateRef.current.active = false;
+        pinchStateRef.current.previewScale = 1;
         setPinchPreviewScale(1);
         setZoomFactor(nextZoom);
       }
@@ -375,7 +403,7 @@ function PdfPaperViewerBase({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [pinchPreviewScale, zoomFactor]);
+  }, []);
 
   // Escape key exits fullscreen
   useEffect(() => {
@@ -530,7 +558,7 @@ function PdfPaperViewerBase({
           </div>
         ) : (
           <div
-            className="flex flex-col gap-3 origin-top-left"
+            className="w-fit min-w-full flex flex-col items-center gap-3 origin-top-left"
             style={
               pinchPreviewScale !== 1
                 ? { transform: `scale(${pinchPreviewScale})` }

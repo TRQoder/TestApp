@@ -22,14 +22,21 @@ export default function StudentAnswerReviewPage() {
 
     apiFetch(`/student/attempts/${attemptId}/review`)
       .then((res) => {
-        if (active) setReviewData(res);
+        if (!active) return;
+        if (!res?.test || !res?.attempt) {
+          setError('Unable to load complete answer review.');
+          return;
+        }
+        setReviewData(res);
       })
       .catch((err) => {
+        if (!active) return;
         if (err.status === 409) {
+          active = false;
           navigate(`/student/attempts/${attemptId}`, { replace: true });
           return;
         }
-        if (active) setError(err.message || 'Unable to load answer review');
+        setError(err.message || 'Unable to load answer review');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -50,7 +57,7 @@ export default function StudentAnswerReviewPage() {
     );
   }
 
-  if (error || !reviewData) {
+  if (error || !reviewData?.test || !reviewData?.attempt) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-light-background px-page-margin">
         <div className="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 flex flex-col gap-3">
@@ -169,7 +176,7 @@ export default function StudentAnswerReviewPage() {
     );
   }
 
-  const { test, attempt, questions } = reviewData;
+  const { test, attempt, questions = [] } = reviewData;
 
   const headerLeft = (
     <div className="flex items-center gap-2.5 min-w-0">

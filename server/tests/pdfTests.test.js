@@ -468,6 +468,9 @@ describe('PDF-Based Test Creation, Storage, Attempt, Timer, Review & Exports', (
     const st2ResultBody = await st2Result.json();
     assert.equal(st2ResultBody.attempt.status, 'expired');
     assert.equal(st2ResultBody.attempt.score, 1);
+    assert.equal(st2ResultBody.attempt.correctCount, 1);
+    assert.equal(st2ResultBody.attempt.incorrectCount, 0);
+    assert.equal(st2ResultBody.attempt.skippedCount, 2);
     assert.equal(st2ResultBody.ranking.rank, 2);
 
     // Teacher results, analytics & exports (PDF, Excel, Answer Key)

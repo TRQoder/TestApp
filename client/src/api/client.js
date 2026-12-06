@@ -36,6 +36,10 @@ export const apiFetch = async (path, options = {}) => {
     throw error;
   }
 
+  if (response.status !== 204 && !contentType.includes('application/json')) {
+    throw new Error('Unexpected response format from server');
+  }
+
   return data;
 };
 
@@ -55,6 +59,10 @@ export const apiUpload = async (path, formData, options = {}) => {
     error.status = response.status;
     error.data = data;
     throw error;
+  }
+
+  if (response.status !== 204 && !contentType.includes('application/json')) {
+    throw new Error('Unexpected response format from server');
   }
 
   return data;
