@@ -1,17 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import { formatISTDateTime } from '../utils/time';
 
 export default function TeacherClassroomPage() {
   const { classroomId } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [classroom, setClassroom] = useState(null);
   const [approvedStudents, setApprovedStudents] = useState([]);
   const [tests, setTests] = useState([]);
   const [activeTab, setActiveTab] = useState('tests');
   const [copied, setCopied] = useState(false);
   const [showCreateModeModal, setShowCreateModeModal] = useState(false);
+
+  const [showEditClassroomModal, setShowEditClassroomModal] = useState(false);
+  const [editClassName, setEditClassName] = useState('');
+  const [editClassSubject, setEditClassSubject] = useState('');
+  const [editClassError, setEditClassError] = useState('');
+  const [savingClassroom, setSavingClassroom] = useState(false);
+
+  const [showDeleteClassroomModal, setShowDeleteClassroomModal] = useState(false);
+  const [deletingClassroom, setDeletingClassroom] = useState(false);
+
+  const [deleteTestTarget, setDeleteTestTarget] = useState(null);
+  const [deletingTest, setDeletingTest] = useState(false);
+
+  const [removeStudentTarget, setRemoveStudentTarget] = useState(null);
+  const [removingStudent, setRemovingStudent] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -105,10 +123,91 @@ export default function TeacherClassroomPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleOpenEditClassroom = () => {
+    if (!classroom) return;
+    setEditClassName(classroom.name || '');
+    setEditClassSubject(classroom.subject || '');
+    setEditClassError('');
+    setShowEditClassroomModal(true);
+  };
+
+  const handleSaveClassroom = async (e) => {
+    e.preventDefault();
+    setEditClassError('');
+    setSavingClassroom(true);
+    try {
+      const res = await apiFetch(`/teacher/classrooms/${classroomId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editClassName,
+          subject: editClassSubject,
+        }),
+      });
+      setClassroom((prev) => (prev ? { ...prev, ...res.classroom } : res.classroom));
+      setShowEditClassroomModal(false);
+      showToast('Classroom updated', { type: 'success' });
+    } catch (err) {
+      setEditClassError(err.message || 'Unable to update classroom');
+    } finally {
+      setSavingClassroom(false);
+    }
+  };
+
+  const handleDeleteClassroom = async () => {
+    setActionError('');
+    setDeletingClassroom(true);
+    try {
+      await apiFetch(`/teacher/classrooms/${classroomId}`, { method: 'DELETE' });
+      showToast('Classroom deleted', { type: 'success' });
+      navigate('/teacher', { replace: true });
+    } catch (err) {
+      setActionError(err.message || 'Unable to delete classroom');
+      setShowDeleteClassroomModal(false);
+    } finally {
+      setDeletingClassroom(false);
+    }
+  };
+
+  const handleDeleteTest = async () => {
+    if (!deleteTestTarget) return;
+    setActionError('');
+    setDeletingTest(true);
+    try {
+      await apiFetch(`/teacher/tests/${deleteTestTarget.id}`, { method: 'DELETE' });
+      setDeleteTestTarget(null);
+      showToast('Test deleted', { type: 'success' });
+      await loadClassroom();
+    } catch (err) {
+      setActionError(err.message || 'Unable to delete test');
+      setDeleteTestTarget(null);
+    } finally {
+      setDeletingTest(false);
+    }
+  };
+
+  const handleRemoveStudent = async () => {
+    if (!removeStudentTarget) return;
+    setActionError('');
+    setRemovingStudent(true);
+    try {
+      await apiFetch(`/teacher/classrooms/${classroomId}/students/${removeStudentTarget.id}`, {
+        method: 'DELETE',
+      });
+      setRemoveStudentTarget(null);
+      showToast('Student removed from classroom', { type: 'success' });
+      await loadClassroom();
+    } catch (err) {
+      setActionError(err.message || 'Unable to remove student');
+      setRemoveStudentTarget(null);
+    } finally {
+      setRemovingStudent(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-light-background">
       <header className="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
-        <div className="max-w-4xl mx-auto px-page-margin h-16 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto px-page-margin h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/teacher"
@@ -119,28 +218,61 @@ export default function TeacherClassroomPage() {
                 arrow_back
               </span>
             </Link>
-            <h1 className="font-headline text-headline-sm text-light-on-surface truncate">
-              {classroom?.name || (loading ? 'Loading...' : 'Classroom')}
-            </h1>
+            <div className="flex flex-col min-w-0">
+              <h1 className="font-headline text-headline-sm text-light-on-surface truncate">
+                {classroom?.name || (loading ? 'Loading...' : 'Classroom')}
+              </h1>
+              {classroom?.subject && (
+                <span className="font-body text-body-sm text-light-on-surface-variant truncate">
+                  {classroom.subject}
+                </span>
+              )}
+            </div>
           </div>
 
           {classroom && (
-            <Link
-              to={`/teacher/classrooms/${classroomId}/requests`}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-full shrink-0 ${
-                classroom.pendingRequestCount > 0
-                  ? 'bg-warning-container text-on-warning-container'
-                  : 'bg-light-surface-container text-light-on-surface-variant'
-              }`}
-            >
-              <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                person_add
-              </span>
-              <span className="font-label text-label-md tabular-nums">
-                {classroom.pendingRequestCount}{' '}
-                {classroom.pendingRequestCount === 1 ? 'request' : 'requests'}
-              </span>
-            </Link>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenEditClassroom}
+                aria-label="Edit classroom"
+                title="Edit classroom"
+                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  edit
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteClassroomModal(true)}
+                aria-label="Delete classroom"
+                title="Delete classroom"
+                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container transition-colors"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  delete
+                </span>
+              </button>
+              <Link
+                to={`/teacher/classrooms/${classroomId}/requests`}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-full shrink-0 ${
+                  classroom.pendingRequestCount > 0
+                    ? 'bg-warning-container text-on-warning-container'
+                    : 'bg-light-surface-container text-light-on-surface-variant'
+                }`}
+              >
+                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                  person_add
+                </span>
+                <span className="font-label text-label-md tabular-nums">
+                  {classroom.pendingRequestCount}{' '}
+                  <span className="hidden sm:inline">
+                    {classroom.pendingRequestCount === 1 ? 'request' : 'requests'}
+                  </span>
+                </span>
+              </Link>
+            </div>
           )}
         </div>
       </header>
@@ -334,6 +466,19 @@ export default function TeacherClassroomPage() {
                                 >
                                   {isBusy ? 'Publishing...' : 'Publish'}
                                 </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setDeleteTestTarget(test)}
+                                  aria-label={`Delete ${test.title}`}
+                                  title="Delete draft test"
+                                  className="min-h-[44px] px-3 py-2 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md inline-flex items-center justify-center gap-1 disabled:opacity-60 transition-colors duration-state-change ease-state-change"
+                                >
+                                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                                    delete
+                                  </span>
+                                  <span className="hidden sm:inline">Delete</span>
+                                </button>
                               </>
                             )}
                             {test.status === 'scheduled' && (
@@ -359,6 +504,19 @@ export default function TeacherClassroomPage() {
                                   className="min-h-[44px] px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container disabled:opacity-60 transition-colors duration-state-change ease-state-change"
                                 >
                                   {isBusy ? 'Publishing...' : 'Publish now'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setDeleteTestTarget(test)}
+                                  aria-label={`Delete ${test.title}`}
+                                  title="Delete scheduled test"
+                                  className="min-h-[44px] px-3 py-2 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md inline-flex items-center justify-center gap-1 disabled:opacity-60 transition-colors duration-state-change ease-state-change"
+                                >
+                                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                                    delete
+                                  </span>
+                                  <span className="hidden sm:inline">Delete</span>
                                 </button>
                               </>
                             )}
@@ -408,6 +566,19 @@ export default function TeacherClassroomPage() {
                                     {test.answersReleased ? 'Lock answers' : 'Release answers'}
                                   </button>
                                 )}
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setDeleteTestTarget(test)}
+                                  aria-label={`Delete ${test.title}`}
+                                  title="Delete closed test"
+                                  className="min-h-[44px] px-3 py-2 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md inline-flex items-center justify-center gap-1 disabled:opacity-60 transition-colors duration-state-change ease-state-change"
+                                >
+                                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                                    delete
+                                  </span>
+                                  <span className="hidden sm:inline">Delete</span>
+                                </button>
                               </>
                             )}
                           </footer>
@@ -441,34 +612,47 @@ export default function TeacherClassroomPage() {
                 ) : (
                   <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md divide-y divide-light-surface-container">
                     {approvedStudents.map((student) => (
-                      <Link
+                      <div
                         key={student.id}
-                        to={`/teacher/classrooms/${classroomId}/students/${student.id}`}
-                        className="p-3.5 flex items-center justify-between gap-3 hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
+                        className="p-3.5 flex items-center justify-between gap-2.5"
                       >
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-title text-title-md text-light-on-surface truncate">
-                            {student.name}
+                        <Link
+                          to={`/teacher/classrooms/${classroomId}/students/${student.id}`}
+                          className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded hover:bg-light-surface-container-low p-1 -m-1 transition-colors duration-state-change ease-state-change"
+                        >
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-title text-title-md text-light-on-surface truncate">
+                              {student.name}
+                            </span>
+                            <span className="font-body text-body-sm text-light-on-surface-variant truncate">
+                              {student.email}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-label text-label-md text-light-primary hidden sm:inline">
+                              Analytics
+                            </span>
+                            <span
+                              className="material-symbols-outlined text-light-primary text-title-md"
+                              aria-hidden="true"
+                            >
+                              chevron_right
+                            </span>
+                          </div>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setRemoveStudentTarget(student)}
+                          aria-label={`Remove ${student.name} from classroom`}
+                          title={`Remove ${student.name}`}
+                          className="min-h-[38px] px-2.5 py-1.5 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-sm inline-flex items-center gap-1 shrink-0 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                            person_remove
                           </span>
-                          <span className="font-body text-body-sm text-light-on-surface-variant truncate">
-                            {student.email}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md">
-                            Approved
-                          </span>
-                          <span className="font-label text-label-md text-light-primary hidden sm:inline">
-                            Analytics
-                          </span>
-                          <span
-                            className="material-symbols-outlined text-light-primary text-title-md"
-                            aria-hidden="true"
-                          >
-                            chevron_right
-                          </span>
-                        </div>
-                      </Link>
+                          <span className="hidden sm:inline">Remove</span>
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -575,6 +759,225 @@ export default function TeacherClassroomPage() {
                 >
                   chevron_right
                 </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showEditClassroomModal && classroom && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-classroom-modal-title"
+        >
+          <div className="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex items-center justify-between">
+              <h2
+                id="edit-classroom-modal-title"
+                className="font-headline text-headline-md text-light-on-surface"
+              >
+                Edit classroom
+              </h2>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowEditClassroomModal(false)}
+                className="w-10 h-10 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container-low"
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            {editClassError && (
+              <div
+                role="alert"
+                className="p-3 rounded bg-light-error-container text-light-on-error-container font-body text-body-sm"
+              >
+                {editClassError}
+              </div>
+            )}
+
+            <form className="flex flex-col gap-4" onSubmit={handleSaveClassroom}>
+              <label className="flex flex-col gap-1.5 w-full">
+                <span className="font-label text-label-md text-light-on-surface">
+                  Classroom name
+                </span>
+                <input
+                  type="text"
+                  value={editClassName}
+                  onChange={(e) => setEditClassName(e.target.value)}
+                  minLength={2}
+                  maxLength={100}
+                  required
+                  autoFocus
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary-tint"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5 w-full">
+                <span className="font-label text-label-md text-light-on-surface">
+                  Subject (optional)
+                </span>
+                <input
+                  type="text"
+                  value={editClassSubject}
+                  onChange={(e) => setEditClassSubject(e.target.value)}
+                  maxLength={60}
+                  placeholder="e.g. Physics"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary-tint"
+                />
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={savingClassroom}
+                  onClick={() => setShowEditClassroomModal(false)}
+                  className="min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingClassroom}
+                  className="min-h-[42px] px-5 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-60 font-label text-label-lg"
+                >
+                  {savingClassroom ? 'Saving...' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showDeleteClassroomModal && classroom && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-classroom-modal-title"
+        >
+          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="delete-classroom-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface"
+              >
+                Delete classroom?
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Deleting <strong className="font-semibold">{classroom.name}</strong> will permanently
+                remove all tests, uploaded PDFs, student memberships, and results inside it.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={deletingClassroom}
+                onClick={() => setShowDeleteClassroomModal(false)}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingClassroom}
+                onClick={handleDeleteClassroom}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-error text-light-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {deletingClassroom ? 'Deleting...' : 'Delete classroom'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTestTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-test-modal-title"
+        >
+          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="delete-test-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface"
+              >
+                Delete test?
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Are you sure you want to permanently delete{' '}
+                <strong className="font-semibold">{deleteTestTarget.title}</strong>?
+                {deleteTestTarget.status === 'closed' && deleteTestTarget.submittedCount > 0
+                  ? ` All ${deleteTestTarget.submittedCount} submitted result(s) for this test will also be removed.`
+                  : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={deletingTest}
+                onClick={() => setDeleteTestTarget(null)}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingTest}
+                onClick={handleDeleteTest}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-error text-light-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {deletingTest ? 'Deleting...' : 'Delete test'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {removeStudentTarget && classroom && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-student-modal-title"
+        >
+          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="remove-student-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface"
+              >
+                Remove student?
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Remove <strong className="font-semibold">{removeStudentTarget.name}</strong> from{' '}
+                <strong className="font-semibold">{classroom.name}</strong>? They will lose access
+                to upcoming tests in this classroom unless re-approved.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={removingStudent}
+                onClick={() => setRemoveStudentTarget(null)}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingStudent}
+                onClick={handleRemoveStudent}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-error text-light-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {removingStudent ? 'Removing...' : 'Remove student'}
               </button>
             </div>
           </div>

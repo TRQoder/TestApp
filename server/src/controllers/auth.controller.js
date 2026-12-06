@@ -130,3 +130,74 @@ export const getCurrentUser = (req, res) => {
     user: req.user,
   });
 };
+
+export const updateProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('+passwordHash');
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    const hasName = req.body?.name !== undefined;
+    const hasEmail = req.body?.email !== undefined;
+    const rawNewPassword =
+      typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+
+    if (!hasName && !hasEmail && !rawNewPassword) {
+      return res.status(400).json({ error: 'Provide profile fields to update' });
+    }
+
+    if (hasName) {
+      const cleanName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        return res.status(400).json({ error: 'Full name must be between 2 and 80 characters' });
+      }
+      user.name = cleanName;
+    }
+
+    if (hasEmail) {
+      const cleanEmail =
+        typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      if (!EMAIL_REGEX.test(cleanEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address' });
+      }
+      if (cleanEmail !== user.email) {
+        const duplicate = await User.findOne({
+          email: cleanEmail,
+          _id: { $ne: user._id },
+        }).select('_id');
+        if (duplicate) {
+          return res.status(409).json({ error: 'An account with this email already exists' });
+        }
+        user.email = cleanEmail;
+      }
+    }
+
+    if (rawNewPassword) {
+      if (!currentPassword) {
+        return res.status(400).json({ error: 'Current password is required to set a new password' });
+      }
+      const passwordMatches = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!passwordMatches) {
+        return res.status(401).json({ error: 'Current password is incorrect' });
+      }
+      if (rawNewPassword.length < 8 || rawNewPassword.length > 128) {
+        return res.status(400).json({ error: 'New password must be at least 8 characters' });
+      }
+      user.passwordHash = await bcrypt.hash(rawNewPassword, BCRYPT_ROUNDS);
+    }
+
+    await user.save();
+
+    return res.status(200).json({
+      user: user.toSafeObject(),
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+    return next(err);
+  }
+};

@@ -77,6 +77,16 @@ export function AuthProvider({ children }) {
     channelRef.current?.postMessage({ type: 'AUTH_LOGOUT' });
   };
 
+  const updateProfile = async (payload) => {
+    const data = await apiFetch('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    setUser(data.user);
+    channelRef.current?.postMessage({ type: 'AUTH_CHANGED', userId: data.user?.id });
+    return data.user;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -85,6 +95,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateProfile,
         refreshUser,
       }}
     >

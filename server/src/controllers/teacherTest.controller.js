@@ -177,13 +177,14 @@ export const updateDraftTest = async (req, res, next) => {
 export const deleteDraftTest = async (req, res, next) => {
   try {
     const test = req.test;
-    if (test.status !== 'draft' && test.status !== 'scheduled') {
+    if (test.status === 'published') {
       return res.status(409).json({
-        error: 'Only draft or scheduled tests can be deleted',
+        error: 'Published tests must be closed before they can be deleted',
       });
     }
 
     const pdfFileId = test.pdf?.fileId || null;
+    await Attempt.deleteMany({ test: test._id });
     await test.deleteOne();
     if (pdfFileId) {
       await deletePdfFile(pdfFileId).catch(() => {});

@@ -53,9 +53,13 @@ export default function AppHeader() {
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-2.5 rounded hover:bg-light-surface-container-low transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 rounded hover:bg-light-surface-container-low transition-colors"
                 aria-label="Open account and app menu"
+                title="Profile & account settings"
               >
+                <span className="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">
+                  account_circle
+                </span>
                 <span className="hidden sm:inline font-label text-label-md text-light-on-surface-variant">
                   {user.name}
                 </span>

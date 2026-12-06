@@ -15,7 +15,7 @@ services:
       - key: TRUST_PROXY
         value: "true"
       - key: COOKIE_SAME_SITE
-        value: none
+        value: lax
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: JWT_SECRET

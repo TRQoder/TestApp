@@ -6,10 +6,12 @@ import OfflineScreen from '../components/OfflineScreen';
 import { CardListSkeleton } from '../components/SkeletonLoaders';
 import { useAuth } from '../context/AuthContext';
 import { usePwa } from '../context/PwaContext';
+import { useToast } from '../context/ToastContext';
 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const { isOnline } = usePwa();
+  const { showToast } = useToast();
   const [approvedClassrooms, setApprovedClassrooms] = useState([]);
   const [availableTests, setAvailableTests] = useState([]);
   const [pendingRequests, setPendingRequests] = useState([]);
@@ -47,6 +49,17 @@ export default function StudentDashboardPage() {
       await fetchClassrooms();
     } catch (err) {
       setError(err.message || 'Unable to re-submit join request');
+    }
+  };
+
+  const handleRemoveMembership = async (classroomId, label = 'Request removed') => {
+    setError('');
+    try {
+      await apiFetch(`/student/classrooms/${classroomId}`, { method: 'DELETE' });
+      showToast(label, { type: 'success' });
+      await fetchClassrooms();
+    } catch (err) {
+      setError(err.message || 'Unable to remove request');
     }
   };
 
@@ -217,12 +230,22 @@ export default function StudentDashboardPage() {
                       approval
                     </p>
                   </div>
-                  <span
-                    role="status"
-                    className="inline-flex items-center px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container shrink-0 font-label text-label-md"
-                  >
-                    Pending
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      role="status"
+                      className="inline-flex items-center px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md"
+                    >
+                      Pending
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMembership(req.id, 'Join request cancelled')}
+                      aria-label={`Cancel join request for ${req.name}`}
+                      className="min-h-[38px] px-3 py-1.5 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container font-label text-label-md"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -248,13 +271,25 @@ export default function StudentDashboardPage() {
                       Code: <span className="font-mono">{req.joinCode}</span>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRequestAgain(req.joinCode)}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant hover:bg-light-primary-tint font-label text-label-md shrink-0"
-                  >
-                    Request again
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleRequestAgain(req.joinCode)}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant hover:bg-light-primary-tint font-label text-label-md"
+                    >
+                      Request again
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMembership(req.id, 'Declined request removed')}
+                      aria-label={`Remove declined request for ${req.name}`}
+                      className="w-10 h-10 inline-flex items-center justify-center rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container"
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        delete
+                      </span>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch, apiUpload } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import {
   formatISTDateTime,
   getDefaultISTScheduleValue,
@@ -30,6 +31,7 @@ const resizeAnswerKey = (prev, nextCount) => {
 export default function PdfTestEditorPage() {
   const { classroomId: paramClassroomId, testId: paramTestId } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const fileInputRef = useRef(null);
   const justCreatedIdRef = useRef('');
   const mountedRef = useRef(true);
@@ -60,6 +62,8 @@ export default function PdfTestEditorPage() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleInputIST, setScheduleInputIST] = useState(() => getDefaultISTScheduleValue(60));
   const [scheduling, setScheduling] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -474,6 +478,22 @@ export default function PdfTestEditorPage() {
   const teacherPdfStreamUrl =
     isEditing && uploadedPdfMeta ? `/teacher/tests/${savedTestId}/pdf?v=${pdfNonce}` : '';
 
+  const handleDeleteTest = async () => {
+    if (!isEditing) return;
+    setError('');
+    setDeleting(true);
+    try {
+      await apiFetch(`/teacher/tests/${savedTestId}`, { method: 'DELETE' });
+      showToast('PDF test deleted', { type: 'success' });
+      navigate(backPath, { replace: true });
+    } catch (err) {
+      setError(err.message || 'Unable to delete test');
+      setShowDeleteModal(false);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col pb-24 bg-light-background">
       <header className="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
@@ -503,19 +523,34 @@ export default function PdfTestEditorPage() {
             </div>
           </div>
 
-          <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md shrink-0 capitalize ${
-              status === 'published'
-                ? 'bg-light-primary-tint text-light-on-primary-tint'
-                : status === 'scheduled'
-                ? 'bg-violet-tint text-on-violet-tint'
-                : status === 'closed'
-                ? 'bg-light-surface-container text-light-on-surface-variant'
-                : 'bg-warning-container text-on-warning-container'
-            }`}
-          >
-            {status}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {isEditing && !isLocked && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                aria-label="Delete PDF test"
+                title="Delete PDF test"
+                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container transition-colors"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  delete
+                </span>
+              </button>
+            )}
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md shrink-0 capitalize ${
+                status === 'published'
+                  ? 'bg-light-primary-tint text-light-on-primary-tint'
+                  : status === 'scheduled'
+                  ? 'bg-violet-tint text-on-violet-tint'
+                  : status === 'closed'
+                  ? 'bg-light-surface-container text-light-on-surface-variant'
+                  : 'bg-warning-container text-on-warning-container'
+              }`}
+            >
+              {status}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -1025,6 +1060,49 @@ export default function PdfTestEditorPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showDeleteModal && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-pdf-test-modal-title"
+        >
+          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="delete-pdf-test-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface"
+              >
+                Delete PDF test?
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Are you sure you want to permanently delete{' '}
+                <strong className="font-semibold">{title || 'this PDF test'}</strong> and its
+                uploaded question paper?
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteTest}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-error text-light-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {deleting ? 'Deleting...' : 'Delete test'}
+              </button>
+            </div>
           </div>
         </div>
       )}

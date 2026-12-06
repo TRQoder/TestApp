@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Attempt } from '../models/Attempt.js';
 import { Classroom } from '../models/Classroom.js';
 import { Membership } from '../models/Membership.js';
@@ -212,6 +213,33 @@ export const getStudentClassroomDetail = async (req, res, next) => {
           canReview: Boolean(isFinalized && answersReleased),
         };
       }),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const leaveOrCancelClassroom = async (req, res, next) => {
+  try {
+    const { classroomId } = req.params;
+    if (!mongoose.isValidObjectId(classroomId)) {
+      return res.status(400).json({ error: 'Invalid classroom ID' });
+    }
+
+    const membership = await Membership.findOne({
+      classroom: classroomId,
+      student: req.user.id,
+    });
+
+    if (!membership) {
+      return res.status(404).json({ error: 'Classroom membership not found' });
+    }
+
+    await membership.deleteOne();
+
+    return res.status(200).json({
+      message: 'Removed from classroom',
+      classroomId,
     });
   } catch (err) {
     return next(err);

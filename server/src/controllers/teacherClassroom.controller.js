@@ -4,6 +4,7 @@ import { Classroom } from '../models/Classroom.js';
 import { Membership } from '../models/Membership.js';
 import { Test } from '../models/Test.js';
 import { reconcileExpiredAttempts } from '../services/attemptScoring.js';
+import { deletePdfFile } from '../services/pdfStorage.js';
 import { reconcileScheduledTests } from '../services/testScheduling.js';
 import { generateUniqueJoinCode } from '../utils/joinCode.js';
 
@@ -269,6 +270,93 @@ export const reviewJoinRequest = async (req, res, next) => {
             }
           : null,
       },
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const updateClassroom = async (req, res, next) => {
+  try {
+    const classroom = req.classroom;
+    const hasName = req.body?.name !== undefined;
+    const hasSubject = req.body?.subject !== undefined;
+
+    if (!hasName && !hasSubject) {
+      return res.status(400).json({ error: 'Provide classroom name or subject to update' });
+    }
+
+    if (hasName) {
+      const cleanName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return res.status(400).json({ error: 'Classroom name must be between 2 and 100 characters' });
+      }
+      classroom.name = cleanName;
+    }
+
+    if (hasSubject) {
+      const cleanSubject = typeof req.body.subject === 'string' ? req.body.subject.trim() : '';
+      if (cleanSubject.length > 60) {
+        return res.status(400).json({ error: 'Subject must be at most 60 characters' });
+      }
+      classroom.subject = cleanSubject;
+    }
+
+    await classroom.save();
+
+    return res.status(200).json({
+      classroom: classroom.toSummary(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const deleteClassroom = async (req, res, next) => {
+  try {
+    const classroom = req.classroom;
+    const tests = await Test.find({ classroom: classroom._id }).select('pdf');
+    for (const test of tests) {
+      if (test.pdf?.fileId) {
+        await deletePdfFile(test.pdf.fileId).catch(() => {});
+      }
+    }
+
+    await Promise.all([
+      Attempt.deleteMany({ classroom: classroom._id }),
+      Test.deleteMany({ classroom: classroom._id }),
+      Membership.deleteMany({ classroom: classroom._id }),
+    ]);
+    await classroom.deleteOne();
+
+    return res.status(200).json({ message: 'Classroom deleted' });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const removeApprovedStudent = async (req, res, next) => {
+  try {
+    const { studentId } = req.params;
+    if (!mongoose.isValidObjectId(studentId)) {
+      return res.status(400).json({ error: 'Invalid student ID' });
+    }
+
+    const membership = await Membership.findOne({
+      classroom: req.classroom._id,
+      student: studentId,
+      status: 'approved',
+    });
+
+    if (!membership) {
+      return res.status(404).json({ error: 'Approved student not found in this classroom' });
+    }
+
+    await membership.deleteOne();
+
+    return res.status(200).json({
+      message: 'Student removed from classroom',
+      studentId,
     });
   } catch (err) {
     return next(err);

@@ -5,6 +5,7 @@ import {
   login,
   logout,
   register,
+  updateProfile,
 } from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/auth.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
@@ -17,6 +18,7 @@ export const createAuthRouter = ({ rateLimiter = authRateLimiter } = {}) => {
   router.post('/login', rateLimiter, login);
   router.post('/logout', logout);
   router.get('/me', authenticate, getCurrentUser);
+  router.patch('/profile', authenticate, updateProfile);
 
   return router;
 };

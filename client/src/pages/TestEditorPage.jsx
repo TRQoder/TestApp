@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import {
   formatISTDateTime,
   getDefaultISTScheduleValue,
@@ -18,6 +19,7 @@ export default function TestEditorPage() {
   const { classroomId: paramClassroomId, testId } = useParams();
   const isEditing = Boolean(testId);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [classroom, setClassroom] = useState(null);
   const [classroomId, setClassroomId] = useState(paramClassroomId || '');
@@ -32,6 +34,9 @@ export default function TestEditorPage() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleInputIST, setScheduleInputIST] = useState(() => getDefaultISTScheduleValue(60));
   const [scheduling, setScheduling] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -261,6 +266,22 @@ export default function TestEditorPage() {
 
   const backPath = classroomId ? `/teacher/classrooms/${classroomId}` : '/teacher';
 
+  const handleDeleteTest = async () => {
+    if (!isEditing) return;
+    setError('');
+    setDeleting(true);
+    try {
+      await apiFetch(`/teacher/tests/${testId}`, { method: 'DELETE' });
+      showToast('Test deleted', { type: 'success' });
+      navigate(backPath, { replace: true });
+    } catch (err) {
+      setError(err.message || 'Unable to delete test');
+      setShowDeleteModal(false);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col pb-24 bg-light-background">
       <header className="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant">
@@ -285,19 +306,34 @@ export default function TestEditorPage() {
             </div>
           </div>
 
-          <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md shrink-0 capitalize ${
-              status === 'published'
-                ? 'bg-light-primary-tint text-light-on-primary-tint'
-                : status === 'scheduled'
-                ? 'bg-violet-tint text-on-violet-tint'
-                : status === 'closed'
-                ? 'bg-light-surface-container text-light-on-surface-variant'
-                : 'bg-warning-container text-on-warning-container'
-            }`}
-          >
-            {status}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {isEditing && !isLocked && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                aria-label="Delete test"
+                title="Delete test"
+                className="inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-error border border-light-outline-variant hover:bg-light-error-container transition-colors"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  delete
+                </span>
+              </button>
+            )}
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md shrink-0 capitalize ${
+                status === 'published'
+                  ? 'bg-light-primary-tint text-light-on-primary-tint'
+                  : status === 'scheduled'
+                  ? 'bg-violet-tint text-on-violet-tint'
+                  : status === 'closed'
+                  ? 'bg-light-surface-container text-light-on-surface-variant'
+                  : 'bg-warning-container text-on-warning-container'
+              }`}
+            >
+              {status}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -637,6 +673,49 @@ export default function TestEditorPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showDeleteModal && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-center justify-center p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-manual-test-modal-title"
+        >
+          <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-5 flex flex-col gap-4 animate-enter">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="delete-manual-test-modal-title"
+                className="font-headline text-headline-sm text-light-on-surface"
+              >
+                Delete test?
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Are you sure you want to permanently delete{' '}
+                <strong className="font-semibold">{title || 'this test'}</strong>? This cannot be
+                undone.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteTest}
+                className="flex-1 min-h-[42px] px-4 py-2 rounded bg-light-error text-light-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {deleting ? 'Deleting...' : 'Delete test'}
+              </button>
+            </div>
           </div>
         </div>
       )}
