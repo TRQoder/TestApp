@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import TopThreeLeaderboard from '../components/TopThreeLeaderboard';
+import { useSocketEvent, useTestSocket } from '../context/SocketContext';
+import { useToast } from '../context/ToastContext';
 import { formatDurationSeconds } from '../utils/time';
 
 const formatTime = (isoString) => {
@@ -13,40 +15,69 @@ const formatTime = (isoString) => {
 export default function StudentResultPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    apiFetch(`/student/attempts/${attemptId}/result`)
-      .then((res) => {
-        if (!active) return;
+  const fetchResult = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+        setError('');
+      }
+      let redirected = false;
+      try {
+        const res = await apiFetch(`/student/attempts/${attemptId}/result`);
         if (!res?.test || !res?.attempt) {
-          setError('Unable to load complete test result.');
+          if (!silent) setError('Unable to load complete test result.');
           return;
         }
         setResult(res);
-      })
-      .catch((err) => {
-        if (!active) return;
+      } catch (err) {
         if (err.status === 409) {
-          active = false;
+          redirected = true;
           navigate(`/student/attempts/${attemptId}`, { replace: true });
           return;
         }
-        setError(err.message || 'Unable to load test result');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (!silent) {
+          setError(err.message || 'Unable to load test result');
+        }
+      } finally {
+        if (!silent && !redirected) {
+          setLoading(false);
+        }
+      }
+    },
+    [attemptId, navigate]
+  );
 
-    return () => {
-      active = false;
-    };
-  }, [attemptId, navigate]);
+  useEffect(() => {
+    fetchResult();
+  }, [fetchResult]);
+
+  const resultTestId = result?.test?.id || '';
+  useTestSocket(resultTestId);
+
+  useSocketEvent('attempt:leaderboard_updated', (payload) => {
+    if (resultTestId && payload?.testId === resultTestId) {
+      fetchResult({ silent: true });
+    }
+  });
+
+  useSocketEvent('test:release_updated', (payload) => {
+    if (!resultTestId || payload?.testId !== resultTestId) return;
+    if (payload.answersReleased) {
+      showToast('Answers have been released for review!', { type: 'success' });
+    }
+    fetchResult({ silent: true });
+  });
+
+  useSocketEvent('test:updated', (payload) => {
+    if (resultTestId && payload?.testId === resultTestId) {
+      fetchResult({ silent: true });
+    }
+  });
 
   const statusLabel = result?.attempt?.status === 'expired' ? 'Time expired' : 'Submitted';
   const pct = result?.attempt?.percentage ?? 0;

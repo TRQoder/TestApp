@@ -4,6 +4,7 @@ import { Membership } from '../models/Membership.js';
 import { Test } from '../models/Test.js';
 import { buildReviewPayload, canStudentReviewAttempt } from '../services/answerReview.js';
 import { finalizeAttempt, reconcileIfExpired } from '../services/attemptScoring.js';
+import { emitToTeacherTest } from '../services/realtime.js';
 import {
   getPdfFileInfo,
   openPdfDownloadStream,
@@ -71,6 +72,12 @@ export const startOrResumeAttempt = async (req, res, next) => {
         status: 'in_progress',
         startedAt,
         deadlineAt,
+      });
+
+      emitToTeacherTest(test._id, 'attempt:started', {
+        testId: test._id.toString(),
+        attemptId: attempt._id.toString(),
+        studentId: req.user.id,
       });
 
       return res.status(201).json({

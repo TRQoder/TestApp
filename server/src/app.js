@@ -63,7 +63,7 @@ export const createApp = ({ authLimiter, joinLimiter, mountRoutes } = {}) => {
 
   if (env.serveClient && fs.existsSync(clientDistDir)) {
     app.use(express.static(clientDistDir));
-    app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+    app.get(/^(?!\/(?:api|socket\.io)(?:\/|$)).*/, (_req, res) => {
       res.sendFile(path.join(clientDistDir, 'index.html'));
     });
   } else {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch, downloadFile } from '../api/client';
 import TopThreeLeaderboard from '../components/TopThreeLeaderboard';
+import { useSocketEvent, useTestSocket } from '../context/SocketContext';
 import { formatDurationSeconds } from '../utils/time';
 
 const formatRemaining = (seconds) => {
@@ -23,22 +24,46 @@ export default function TeacherTestResultsPage() {
   const [downloadingKey, setDownloadingKey] = useState('');
   const [updatingPolicy, setUpdatingPolicy] = useState(false);
 
-  const loadResults = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await apiFetch(`/teacher/tests/${testId}/results`);
-      setData(res);
-    } catch (err) {
-      setError(err.message || 'Unable to load test results');
-    } finally {
-      setLoading(false);
-    }
-  }, [testId]);
+  const loadResults = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const res = await apiFetch(`/teacher/tests/${testId}/results`);
+        setData(res);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to load test results');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [testId]
+  );
 
   useEffect(() => {
     loadResults();
   }, [loadResults]);
+
+  useTestSocket(testId);
+
+  const handleResultsRefresh = useCallback(
+    (payload) => {
+      if (payload?.testId && payload.testId !== testId) return;
+      loadResults({ silent: true });
+    },
+    [loadResults, testId]
+  );
+
+  useSocketEvent('attempt:started', handleResultsRefresh);
+  useSocketEvent('attempt:finalized', handleResultsRefresh);
+  useSocketEvent('test:updated', handleResultsRefresh);
+  useSocketEvent('test:release_updated', handleResultsRefresh);
 
   const handleReleaseUpdate = async (payload) => {
     setUpdatingPolicy(true);

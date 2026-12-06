@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import AppHeader from '../components/AppHeader';
@@ -6,11 +6,13 @@ import OfflineScreen from '../components/OfflineScreen';
 import { CardListSkeleton } from '../components/SkeletonLoaders';
 import { useAuth } from '../context/AuthContext';
 import { usePwa } from '../context/PwaContext';
+import { useSocket, useSocketEvent } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
   const { isOnline } = usePwa();
+  const { socket } = useSocket();
   const { showToast } = useToast();
   const [approvedClassrooms, setApprovedClassrooms] = useState([]);
   const [availableTests, setAvailableTests] = useState([]);
@@ -19,8 +21,10 @@ export default function StudentDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchClassrooms = useCallback(async () => {
-    setLoading(true);
+  const fetchClassrooms = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError('');
     try {
       const data = await apiFetch('/student/classrooms');
@@ -29,15 +33,74 @@ export default function StudentDashboardPage() {
       setPendingRequests(data.pendingRequests || []);
       setRejectedRequests(data.rejectedRequests || []);
     } catch (err) {
-      setError(err.message || 'Unable to load classrooms');
+      if (!silent) {
+        setError(err.message || 'Unable to load classrooms');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchClassrooms();
   }, [fetchClassrooms]);
+
+  const classroomIdsKey = useMemo(
+    () =>
+      approvedClassrooms
+        .map((c) => c.id)
+        .filter(Boolean)
+        .sort()
+        .join(','),
+    [approvedClassrooms]
+  );
+
+  // Subscribe to all currently approved classroom rooms while on dashboard
+  useEffect(() => {
+    if (!socket || !classroomIdsKey) return undefined;
+    const ids = classroomIdsKey.split(',');
+    const joinAll = () => {
+      for (const id of ids) {
+        socket.emit('classroom:join', id);
+      }
+    };
+    if (socket.connected) joinAll();
+    socket.on('connect', joinAll);
+    return () => {
+      socket.off('connect', joinAll);
+      for (const id of ids) {
+        socket.emit('classroom:leave', id);
+      }
+    };
+  }, [classroomIdsKey, socket]);
+
+  const handleSilentRefresh = useCallback(() => {
+    fetchClassrooms({ silent: true });
+  }, [fetchClassrooms]);
+
+  useSocketEvent('membership:updated', (payload) => {
+    if (payload?.status === 'approved' && payload?.classroomId) {
+      socket?.emit('classroom:join', payload.classroomId);
+      showToast(`Joined ${payload.classroomName || 'classroom'}!`, { type: 'success' });
+    } else if (payload?.status === 'rejected') {
+      showToast(`Join request declined for ${payload.classroomName || 'classroom'}`, {
+        type: 'warning',
+      });
+    }
+    fetchClassrooms({ silent: true });
+  });
+  useSocketEvent('membership:removed', (payload) => {
+    showToast(`Removed from ${payload?.classroomName || 'classroom'}`, { type: 'warning' });
+    fetchClassrooms({ silent: true });
+  });
+  useSocketEvent('classroom:updated', handleSilentRefresh);
+  useSocketEvent('classroom:deleted', handleSilentRefresh);
+  useSocketEvent('test:published', handleSilentRefresh);
+  useSocketEvent('test:closed', handleSilentRefresh);
+  useSocketEvent('test:deleted', handleSilentRefresh);
+  useSocketEvent('attempt:finalized', handleSilentRefresh);
 
   const handleRequestAgain = async (joinCode) => {
     setError('');

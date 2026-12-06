@@ -1,5 +1,11 @@
 import { Attempt } from '../models/Attempt.js';
 import { Test } from '../models/Test.js';
+import {
+  emitToTeacherClassroom,
+  emitToTeacherTest,
+  emitToTest,
+  emitToUser,
+} from './realtime.js';
 
 export const computeScoreFromAnswers = (answersObj, questions) => {
   let score = 0;
@@ -93,6 +99,7 @@ export const finalizeAttempt = async (
   const targetStatus = reason === 'expired' ? 'expired' : 'submitted';
 
   // Atomically claim transition out of in_progress so concurrent answer writes cannot land after finalization
+  let claimedFinalization = false;
   let finalized = await Attempt.findOneAndUpdate(
     { _id: attempt._id, status: 'in_progress' },
     {
@@ -104,7 +111,9 @@ export const finalizeAttempt = async (
     { new: true }
   );
 
-  if (!finalized) {
+  if (finalized) {
+    claimedFinalization = true;
+  } else {
     finalized = await Attempt.findById(attempt._id);
     if (!finalized) return null;
     if (finalized.scoredAt && finalized.correctCount !== null) return finalized;
@@ -146,6 +155,33 @@ export const finalizeAttempt = async (
         finalized = await Attempt.findById(finalized._id);
       }
     }
+  }
+
+  if (claimedFinalization && finalized) {
+    const testIdStr = finalized.test.toString();
+    const classroomIdStr = finalized.classroom.toString();
+    const attemptIdStr = finalized._id.toString();
+    const studentIdStr = finalized.student.toString();
+
+    emitToTeacherTest(testIdStr, 'attempt:finalized', {
+      testId: testIdStr,
+      attemptId: attemptIdStr,
+      studentId: studentIdStr,
+      status: finalized.status,
+    });
+    emitToTeacherClassroom(classroomIdStr, 'attempt:finalized', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      attemptId: attemptIdStr,
+    });
+    emitToTest(testIdStr, 'attempt:leaderboard_updated', {
+      testId: testIdStr,
+    });
+    emitToUser(studentIdStr, 'attempt:finalized', {
+      attemptId: attemptIdStr,
+      testId: testIdStr,
+      status: finalized.status,
+    });
   }
 
   return finalized;

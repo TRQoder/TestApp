@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useClassroomSocket, useSocketEvent } from '../context/SocketContext';
 import { formatRelativeTime } from '../utils/time';
 
 export default function TeacherJoinRequestsPage() {
@@ -11,23 +12,45 @@ export default function TeacherJoinRequestsPage() {
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState('');
 
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiFetch(`/teacher/classrooms/${classroomId}/requests`);
-      setClassroom(data.classroom);
-      setRequests(data.requests || []);
-    } catch (err) {
-      setError(err.message || 'Unable to load join requests');
-    } finally {
-      setLoading(false);
-    }
-  }, [classroomId]);
+  const loadRequests = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const data = await apiFetch(`/teacher/classrooms/${classroomId}/requests`);
+        setClassroom(data.classroom);
+        setRequests(data.requests || []);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to load join requests');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [classroomId]
+  );
 
   useEffect(() => {
     loadRequests();
   }, [loadRequests]);
+
+  useClassroomSocket(classroomId);
+
+  const handleRequestsRefresh = useCallback(
+    (payload) => {
+      if (payload?.classroomId && payload.classroomId !== classroomId) return;
+      loadRequests({ silent: true });
+    },
+    [classroomId, loadRequests]
+  );
+
+  useSocketEvent('classroom:request_created', handleRequestsRefresh);
+  useSocketEvent('classroom:students_changed', handleRequestsRefresh);
 
   const handleReview = async (membershipId, status) => {
     setUpdatingId(membershipId);

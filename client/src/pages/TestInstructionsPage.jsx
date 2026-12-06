@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useSocketEvent, useTestSocket } from '../context/SocketContext';
 
 export default function TestInstructionsPage() {
   const { testId } = useParams();
@@ -11,23 +12,50 @@ export default function TestInstructionsPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
 
-  const loadInstructions = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiFetch(`/student/tests/${testId}`);
-      setTest(data.test);
-      setExistingAttempt(data.attempt || null);
-    } catch (err) {
-      setError(err.message || 'Unable to load test instructions');
-    } finally {
-      setLoading(false);
-    }
-  }, [testId]);
+  const loadInstructions = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const data = await apiFetch(`/student/tests/${testId}`);
+        setTest(data.test);
+        setExistingAttempt(data.attempt || null);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to load test instructions');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [testId]
+  );
 
   useEffect(() => {
     loadInstructions();
   }, [loadInstructions]);
+
+  useTestSocket(testId);
+
+  const handleTestRefresh = useCallback(
+    (payload) => {
+      if (payload?.testId && payload.testId !== testId) return;
+      loadInstructions({ silent: true });
+    },
+    [loadInstructions, testId]
+  );
+
+  useSocketEvent('test:updated', handleTestRefresh);
+  useSocketEvent('test:deleted', (payload) => {
+    if (payload?.testId === testId) {
+      setError('This test has been deleted by your teacher.');
+      setTest(null);
+    }
+  });
 
   const handleStartTest = async () => {
     if (existingAttempt && existingAttempt.status !== 'in_progress') {

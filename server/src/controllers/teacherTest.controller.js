@@ -7,6 +7,13 @@ import { User } from '../models/User.js';
 import { buildReviewPayload, VALID_RELEASE_POLICIES } from '../services/answerReview.js';
 import { reconcileIfExpired } from '../services/attemptScoring.js';
 import { computeTestRankings } from '../services/ranking.js';
+import {
+  emitToClassroom,
+  emitToTeacher,
+  emitToTeacherClassroom,
+  emitToTeacherTest,
+  emitToTest,
+} from '../services/realtime.js';
 import { generateAnswerKeyPdfBuffer } from '../services/answerKeyExport.js';
 import {
   deletePdfFile,
@@ -72,6 +79,18 @@ export const createDraftTest = async (req, res, next) => {
       answersReleased: isImmediate,
       answersReleasedAt: isImmediate ? new Date() : null,
       questions: questionsResult.sanitized,
+    });
+
+    const classroomIdStr = req.classroom._id.toString();
+    emitToTeacherClassroom(classroomIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      action: 'created',
+    });
+    emitToTeacher(req.user.id, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      action: 'created',
     });
 
     return res.status(201).json({
@@ -165,6 +184,14 @@ export const updateDraftTest = async (req, res, next) => {
     }
 
     await test.save();
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    emitToTeacherClassroom(classroomIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      status: test.status,
+    });
 
     return res.status(200).json({
       test: test.toTeacherDetail(),
@@ -183,12 +210,28 @@ export const deleteDraftTest = async (req, res, next) => {
       });
     }
 
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    const testIdStr = test._id.toString();
     const pdfFileId = test.pdf?.fileId || null;
     await Attempt.deleteMany({ test: test._id });
     await test.deleteOne();
     if (pdfFileId) {
       await deletePdfFile(pdfFileId).catch(() => {});
     }
+    emitToClassroom(classroomIdStr, 'test:deleted', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
+    emitToTest(testIdStr, 'test:deleted', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
+    emitToTeacher(req.user.id, 'test:deleted', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
     return res.status(200).json({ message: 'Test deleted' });
   } catch (err) {
     return next(err);
@@ -347,6 +390,25 @@ export const publishTest = async (req, res, next) => {
     test.scheduledPublishAt = null;
     await test.save();
 
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    const testIdStr = test._id.toString();
+    emitToClassroom(classroomIdStr, 'test:published', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      title: test.title,
+    });
+    emitToTest(testIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      status: 'published',
+    });
+    emitToTeacher(req.user.id, 'test:published', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
+
     return res.status(200).json({
       test: test.toTeacherDetail(),
     });
@@ -388,6 +450,20 @@ export const scheduleTest = async (req, res, next) => {
     test.publishedAt = null;
     await test.save();
 
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    emitToTeacherClassroom(classroomIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      status: 'scheduled',
+    });
+    emitToTeacher(req.user.id, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      status: 'scheduled',
+    });
+
     return res.status(200).json({
       test: test.toTeacherDetail(),
     });
@@ -410,6 +486,20 @@ export const cancelScheduleTest = async (req, res, next) => {
     test.scheduledPublishAt = null;
     await test.save();
 
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    emitToTeacherClassroom(classroomIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      status: 'draft',
+    });
+    emitToTeacher(req.user.id, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: test._id.toString(),
+      status: 'draft',
+    });
+
     return res.status(200).json({
       test: test.toTeacherDetail(),
     });
@@ -431,6 +521,30 @@ export const closeTest = async (req, res, next) => {
     test.status = 'closed';
     test.closedAt = new Date();
     await test.save();
+
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    const testIdStr = test._id.toString();
+    emitToClassroom(classroomIdStr, 'test:closed', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      title: test.title,
+    });
+    emitToTest(testIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      status: 'closed',
+    });
+    emitToTeacherTest(testIdStr, 'test:updated', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      status: 'closed',
+    });
+    emitToTeacher(req.user.id, 'test:closed', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
 
     return res.status(200).json({
       test: test.toTeacherDetail(),
@@ -660,6 +774,21 @@ export const updateTestReleasePolicy = async (req, res, next) => {
     }
 
     await test.save();
+    const classroomIdStr = test.classroom?._id
+      ? test.classroom._id.toString()
+      : test.classroom.toString();
+    const testIdStr = test._id.toString();
+    const releaseState = test.getEffectiveReleaseState();
+    emitToClassroom(classroomIdStr, 'test:release_updated', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      ...releaseState,
+    });
+    emitToTest(testIdStr, 'test:release_updated', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      ...releaseState,
+    });
 
     return res.status(200).json({
       test: test.toTeacherSummary(),

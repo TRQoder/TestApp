@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { PwaProvider } from './context/PwaContext';
+import { SocketProvider } from './context/SocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
@@ -227,9 +228,11 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
-          <PwaProvider>
-            <AppShell />
-          </PwaProvider>
+          <SocketProvider>
+            <PwaProvider>
+              <AppShell />
+            </PwaProvider>
+          </SocketProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

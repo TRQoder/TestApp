@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
+import { emitToUser } from '../services/realtime.js';
 
 const BCRYPT_ROUNDS = 10;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -190,9 +191,11 @@ export const updateProfile = async (req, res, next) => {
     }
 
     await user.save();
+    const safeUser = user.toSafeObject();
+    emitToUser(user._id, 'profile:updated', { user: safeUser });
 
     return res.status(200).json({
-      user: user.toSafeObject(),
+      user: safeUser,
     });
   } catch (err) {
     if (err.code === 11000) {

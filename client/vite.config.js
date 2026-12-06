@@ -75,10 +75,19 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /\/manifest\.webmanifest$/, /\/sw\.js$/],
+        navigateFallbackDenylist: [
+          /^\/api(?:\/|$)/,
+          /^\/socket\.io(?:\/|$)/,
+          /\/manifest\.webmanifest$/,
+          /\/sw\.js$/,
+        ],
         runtimeCaching: [
           {
             urlPattern: /^\/api(?:\/|$)/i,
+            handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: /^\/socket\.io(?:\/|$)/i,
             handler: 'NetworkOnly',
           },
           {
@@ -135,6 +144,11 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:5000',
+        ws: true,
         changeOrigin: true,
       },
     },

@@ -4,6 +4,11 @@ import { Classroom } from '../models/Classroom.js';
 import { Membership } from '../models/Membership.js';
 import { Test } from '../models/Test.js';
 import { reconcileIfExpired } from '../services/attemptScoring.js';
+import {
+  emitToTeacher,
+  emitToTeacherClassroom,
+  evictStudentFromClassroomRooms,
+} from '../services/realtime.js';
 import { reconcileScheduledTests } from '../services/testScheduling.js';
 
 export const listStudentClassrooms = async (req, res, next) => {
@@ -133,6 +138,19 @@ export const joinClassroom = async (req, res, next) => {
       existing.reviewedAt = null;
       await existing.save();
 
+      const classroomIdStr = classroom._id.toString();
+      const teacherIdStr = classroom.teacher?._id
+        ? classroom.teacher._id.toString()
+        : classroom.teacher?.toString();
+      emitToTeacherClassroom(classroomIdStr, 'classroom:request_created', {
+        classroomId: classroomIdStr,
+        membershipId: existing._id.toString(),
+        studentName: req.user.name,
+      });
+      if (teacherIdStr) {
+        emitToTeacher(teacherIdStr, 'classroom:request_created', { classroomId: classroomIdStr });
+      }
+
       return res.status(200).json({
         membership: {
           id: existing._id.toString(),
@@ -154,6 +172,19 @@ export const joinClassroom = async (req, res, next) => {
       status: 'pending',
       requestedAt: new Date(),
     });
+
+    const classroomIdStr = classroom._id.toString();
+    const teacherIdStr = classroom.teacher?._id
+      ? classroom.teacher._id.toString()
+      : classroom.teacher?.toString();
+    emitToTeacherClassroom(classroomIdStr, 'classroom:request_created', {
+      classroomId: classroomIdStr,
+      membershipId: membership._id.toString(),
+      studentName: req.user.name,
+    });
+    if (teacherIdStr) {
+      emitToTeacher(teacherIdStr, 'classroom:request_created', { classroomId: classroomIdStr });
+    }
 
     return res.status(201).json({
       membership: {
@@ -235,7 +266,16 @@ export const leaveOrCancelClassroom = async (req, res, next) => {
       return res.status(404).json({ error: 'Classroom membership not found' });
     }
 
+    const classroom = await Classroom.findById(classroomId).select('teacher');
     await membership.deleteOne();
+    await evictStudentFromClassroomRooms(req.user.id, classroomId);
+    emitToTeacherClassroom(classroomId, 'classroom:students_changed', {
+      classroomId,
+      studentId: req.user.id,
+    });
+    if (classroom?.teacher) {
+      emitToTeacher(classroom.teacher, 'classroom:students_changed', { classroomId });
+    }
 
     return res.status(200).json({
       message: 'Removed from classroom',

@@ -1,7 +1,9 @@
+import http from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { reconcileExpiredAttempts } from './services/attemptScoring.js';
+import { closeRealtime, initRealtime } from './services/realtime.js';
 import { reconcileScheduledTests } from './services/testScheduling.js';
 
 const startServer = async () => {
@@ -28,13 +30,16 @@ const startServer = async () => {
     reconcileTimer.unref();
 
     const app = createApp();
-    const server = app.listen(env.port, () => {
-      console.log(`[server] ClassTest API listening on http://localhost:${env.port}`);
+    const server = http.createServer(app);
+    initRealtime(server);
+    server.listen(env.port, () => {
+      console.log(`[server] ClassTest API + Socket.IO listening on http://localhost:${env.port}`);
     });
 
     const shutdown = async (signal) => {
       console.log(`[server] ${signal} received, shutting down gracefully`);
       clearInterval(reconcileTimer);
+      await closeRealtime().catch(() => {});
       server.close(async () => {
         await disconnectDB();
         process.exit(0);

@@ -1,4 +1,31 @@
 import { Test } from '../models/Test.js';
+import { emitToClassroom, emitToTeacher, emitToTest } from './realtime.js';
+
+const notifyScheduledPublish = (test) => {
+  if (!test) return;
+  const classroomIdStr = test.classroom?._id
+    ? test.classroom._id.toString()
+    : test.classroom?.toString();
+  const testIdStr = test._id.toString();
+  if (classroomIdStr) {
+    emitToClassroom(classroomIdStr, 'test:published', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+      title: test.title,
+    });
+  }
+  emitToTest(testIdStr, 'test:updated', {
+    classroomId: classroomIdStr,
+    testId: testIdStr,
+    status: 'published',
+  });
+  if (test.teacher) {
+    emitToTeacher(test.teacher, 'test:published', {
+      classroomId: classroomIdStr,
+      testId: testIdStr,
+    });
+  }
+};
 
 export const reconcileScheduledTests = async (now = new Date()) => {
   const dueTests = await Test.find({
@@ -26,6 +53,7 @@ export const reconcileScheduledTests = async (now = new Date()) => {
     );
     if (updated) {
       publishedCount += 1;
+      notifyScheduledPublish(updated);
     }
   }
 
@@ -56,5 +84,10 @@ export const reconcileSingleScheduledTest = async (test, now = new Date()) => {
     { new: true }
   ).populate('classroom', 'name subject joinCode');
 
-  return updated || Test.findById(test._id).populate('classroom', 'name subject joinCode');
+  if (updated) {
+    notifyScheduledPublish(updated);
+    return updated;
+  }
+
+  return Test.findById(test._id).populate('classroom', 'name subject joinCode');
 };

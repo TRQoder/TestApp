@@ -6,10 +6,13 @@ import OfflineScreen from '../components/OfflineScreen';
 import { CardListSkeleton } from '../components/SkeletonLoaders';
 import { useAuth } from '../context/AuthContext';
 import { usePwa } from '../context/PwaContext';
+import { useSocketEvent } from '../context/SocketContext';
+import { useToast } from '../context/ToastContext';
 
 export default function TeacherDashboardPage() {
   const { user } = useAuth();
   const { isOnline } = usePwa();
+  const { showToast } = useToast();
   const [classrooms, setClassrooms] = useState([]);
   const [metrics, setMetrics] = useState({
     totalClassrooms: 0,
@@ -25,8 +28,10 @@ export default function TeacherDashboardPage() {
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const fetchClassrooms = useCallback(async () => {
-    setLoading(true);
+  const fetchClassrooms = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setLoadError('');
     try {
       const data = await apiFetch('/teacher/classrooms');
@@ -39,15 +44,38 @@ export default function TeacherDashboardPage() {
         }
       );
     } catch (err) {
-      setLoadError(err.message || 'Unable to load classrooms');
+      if (!silent) {
+        setLoadError(err.message || 'Unable to load classrooms');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchClassrooms();
   }, [fetchClassrooms]);
+
+  const handleRealtimeRefresh = useCallback(() => {
+    fetchClassrooms({ silent: true });
+  }, [fetchClassrooms]);
+
+  useSocketEvent('classroom:created', handleRealtimeRefresh);
+  useSocketEvent('classroom:updated', handleRealtimeRefresh);
+  useSocketEvent('classroom:deleted', handleRealtimeRefresh);
+  useSocketEvent('classroom:students_changed', handleRealtimeRefresh);
+  useSocketEvent('test:updated', handleRealtimeRefresh);
+  useSocketEvent('test:published', handleRealtimeRefresh);
+  useSocketEvent('test:closed', handleRealtimeRefresh);
+  useSocketEvent('test:deleted', handleRealtimeRefresh);
+  useSocketEvent('classroom:request_created', (payload) => {
+    fetchClassrooms({ silent: true });
+    if (payload?.studentName) {
+      showToast(`New join request from ${payload.studentName}`, { type: 'info' });
+    }
+  });
 
   const handleCreateClassroom = async (e) => {
     e.preventDefault();

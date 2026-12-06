@@ -1,51 +1,69 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import QuestionWorkspace from '../components/QuestionWorkspace';
 import { PageSkeleton } from '../components/SkeletonLoaders';
+import { useSocketEvent, useTestSocket } from '../context/SocketContext';
+import { useToast } from '../context/ToastContext';
 
 const PdfQuestionWorkspace = lazy(() => import('../components/PdfQuestionWorkspace'));
 
 export default function StudentAnswerReviewPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [reviewData, setReviewData] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-
-    apiFetch(`/student/attempts/${attemptId}/review`)
-      .then((res) => {
-        if (!active) return;
+  const fetchReview = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+        setError('');
+      }
+      let redirected = false;
+      try {
+        const res = await apiFetch(`/student/attempts/${attemptId}/review`);
         if (!res?.test || !res?.attempt) {
-          setError('Unable to load complete answer review.');
+          if (!silent) setError('Unable to load complete answer review.');
           return;
         }
         setReviewData(res);
-      })
-      .catch((err) => {
-        if (!active) return;
+      } catch (err) {
         if (err.status === 409) {
-          active = false;
+          redirected = true;
           navigate(`/student/attempts/${attemptId}`, { replace: true });
           return;
         }
-        setError(err.message || 'Unable to load answer review');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (!silent) {
+          setError(err.message || 'Unable to load answer review');
+        }
+      } finally {
+        if (!silent && !redirected) {
+          setLoading(false);
+        }
+      }
+    },
+    [attemptId, navigate]
+  );
 
-    return () => {
-      active = false;
-    };
-  }, [attemptId, navigate]);
+  useEffect(() => {
+    fetchReview();
+  }, [fetchReview]);
+
+  const reviewTestId = reviewData?.test?.id || '';
+  useTestSocket(reviewTestId);
+
+  useSocketEvent('test:release_updated', (payload) => {
+    if (!reviewTestId || payload?.testId !== reviewTestId) return;
+    if (payload.answersReleased) {
+      showToast('Answers unlocked! Loading review...', { type: 'success' });
+    }
+    fetchReview({ silent: true });
+  });
 
   if (loading) {
     return (

@@ -5,6 +5,13 @@ import { Membership } from '../models/Membership.js';
 import { Test } from '../models/Test.js';
 import { reconcileExpiredAttempts } from '../services/attemptScoring.js';
 import { deletePdfFile } from '../services/pdfStorage.js';
+import {
+  emitToClassroom,
+  emitToTeacher,
+  emitToTeacherClassroom,
+  emitToUser,
+  evictStudentFromClassroomRooms,
+} from '../services/realtime.js';
 import { reconcileScheduledTests } from '../services/testScheduling.js';
 import { generateUniqueJoinCode } from '../utils/joinCode.js';
 
@@ -125,13 +132,16 @@ export const createClassroom = async (req, res, next) => {
       joinCode,
     });
 
+    const summary = {
+      ...classroom.toSummary(),
+      studentCount: 0,
+      pendingRequestCount: 0,
+      testCount: 0,
+    };
+    emitToTeacher(req.user.id, 'classroom:created', { classroom: summary });
+
     return res.status(201).json({
-      classroom: {
-        ...classroom.toSummary(),
-        studentCount: 0,
-        pendingRequestCount: 0,
-        testCount: 0,
-      },
+      classroom: summary,
     });
   } catch (err) {
     return next(err);
@@ -257,6 +267,24 @@ export const reviewJoinRequest = async (req, res, next) => {
     membership.reviewedAt = new Date();
     await membership.save();
 
+    const classroomId = req.classroom._id.toString();
+    const studentId = membership.student?._id
+      ? membership.student._id.toString()
+      : membership.student.toString();
+
+    emitToUser(studentId, 'membership:updated', {
+      classroomId,
+      classroomName: req.classroom.name,
+      membershipId: membership._id.toString(),
+      status: membership.status,
+    });
+    emitToTeacherClassroom(classroomId, 'classroom:students_changed', {
+      classroomId,
+      membershipId: membership._id.toString(),
+      status: membership.status,
+    });
+    emitToTeacher(req.user.id, 'classroom:students_changed', { classroomId });
+
     return res.status(200).json({
       request: {
         id: membership._id.toString(),
@@ -303,9 +331,12 @@ export const updateClassroom = async (req, res, next) => {
     }
 
     await classroom.save();
+    const summary = classroom.toSummary();
+    emitToClassroom(classroom._id, 'classroom:updated', { classroom: summary });
+    emitToTeacher(req.user.id, 'classroom:updated', { classroom: summary });
 
     return res.status(200).json({
-      classroom: classroom.toSummary(),
+      classroom: summary,
     });
   } catch (err) {
     return next(err);
@@ -328,6 +359,9 @@ export const deleteClassroom = async (req, res, next) => {
       Membership.deleteMany({ classroom: classroom._id }),
     ]);
     await classroom.deleteOne();
+    const classroomId = classroom._id.toString();
+    emitToClassroom(classroomId, 'classroom:deleted', { classroomId });
+    emitToTeacher(req.user.id, 'classroom:deleted', { classroomId });
 
     return res.status(200).json({ message: 'Classroom deleted' });
   } catch (err) {
@@ -353,6 +387,18 @@ export const removeApprovedStudent = async (req, res, next) => {
     }
 
     await membership.deleteOne();
+    const classroomId = req.classroom._id.toString();
+    emitToUser(studentId, 'membership:removed', {
+      classroomId,
+      classroomName: req.classroom.name,
+      reason: 'removed_by_teacher',
+    });
+    await evictStudentFromClassroomRooms(studentId, classroomId);
+    emitToTeacherClassroom(classroomId, 'classroom:students_changed', {
+      classroomId,
+      removedStudentId: studentId,
+    });
+    emitToTeacher(req.user.id, 'classroom:students_changed', { classroomId });
 
     return res.status(200).json({
       message: 'Student removed from classroom',

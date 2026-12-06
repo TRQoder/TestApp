@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useClassroomSocket, useSocketEvent } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
 import { formatISTDateTime } from '../utils/time';
 
@@ -35,24 +36,62 @@ export default function TeacherClassroomPage() {
   const [actionError, setActionError] = useState('');
   const [busyTestId, setBusyTestId] = useState('');
 
-  const loadClassroom = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiFetch(`/teacher/classrooms/${classroomId}`);
-      setClassroom(data.classroom);
-      setApprovedStudents(data.approvedStudents || []);
-      setTests(data.tests || []);
-    } catch (err) {
-      setError(err.message || 'Unable to load classroom');
-    } finally {
-      setLoading(false);
-    }
-  }, [classroomId]);
+  const loadClassroom = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const data = await apiFetch(`/teacher/classrooms/${classroomId}`);
+        setClassroom(data.classroom);
+        setApprovedStudents(data.approvedStudents || []);
+        setTests(data.tests || []);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to load classroom');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [classroomId]
+  );
 
   useEffect(() => {
     loadClassroom();
   }, [loadClassroom]);
+
+  useClassroomSocket(classroomId);
+
+  const handleClassroomRefresh = useCallback(
+    (payload) => {
+      if (payload?.classroomId && payload.classroomId !== classroomId) return;
+      loadClassroom({ silent: true });
+    },
+    [classroomId, loadClassroom]
+  );
+
+  useSocketEvent('classroom:updated', (payload) => {
+    if (payload?.classroom?.id === classroomId) {
+      setClassroom((prev) => (prev ? { ...prev, ...payload.classroom } : payload.classroom));
+    }
+  });
+  useSocketEvent('classroom:deleted', (payload) => {
+    if (payload?.classroomId === classroomId) {
+      navigate('/teacher', { replace: true });
+    }
+  });
+  useSocketEvent('classroom:request_created', handleClassroomRefresh);
+  useSocketEvent('classroom:students_changed', handleClassroomRefresh);
+  useSocketEvent('test:updated', handleClassroomRefresh);
+  useSocketEvent('test:published', handleClassroomRefresh);
+  useSocketEvent('test:closed', handleClassroomRefresh);
+  useSocketEvent('test:deleted', handleClassroomRefresh);
+  useSocketEvent('test:release_updated', handleClassroomRefresh);
+  useSocketEvent('attempt:finalized', handleClassroomRefresh);
 
   const handlePublishTest = async (testId) => {
     setActionError('');

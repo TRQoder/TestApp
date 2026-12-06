@@ -4,6 +4,7 @@ import { apiFetch } from '../api/client';
 import QuestionWorkspace from '../components/QuestionWorkspace';
 import { PageSkeleton } from '../components/SkeletonLoaders';
 import { usePwa } from '../context/PwaContext';
+import { useSocketEvent } from '../context/SocketContext';
 
 const PdfQuestionWorkspace = lazy(() => import('../components/PdfQuestionWorkspace'));
 
@@ -283,6 +284,13 @@ export default function TestAttemptPage() {
       channelRef.current = null;
     };
   }, [attemptId, goToResult]);
+
+  useSocketEvent('attempt:finalized', (payload) => {
+    if (payload?.attemptId === attemptId) {
+      pendingRetriesRef.current.clear();
+      goToResult();
+    }
+  });
 
   useEffect(() => {
     const handleOnline = () => {

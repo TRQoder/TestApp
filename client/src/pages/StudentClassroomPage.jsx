@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useClassroomSocket, useSocketEvent } from '../context/SocketContext';
 import { useToast } from '../context/ToastContext';
 
 export default function StudentClassroomPage() {
@@ -14,23 +15,66 @@ export default function StudentClassroomPage() {
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  const loadClassroom = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiFetch(`/student/classrooms/${classroomId}`);
-      setClassroom(data.classroom);
-      setTests(data.tests || []);
-    } catch (err) {
-      setError(err.message || 'Unable to access classroom');
-    } finally {
-      setLoading(false);
-    }
-  }, [classroomId]);
+  const loadClassroom = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const data = await apiFetch(`/student/classrooms/${classroomId}`);
+        setClassroom(data.classroom);
+        setTests(data.tests || []);
+      } catch (err) {
+        if (!silent) {
+          setError(err.message || 'Unable to access classroom');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [classroomId]
+  );
 
   useEffect(() => {
     loadClassroom();
   }, [loadClassroom]);
+
+  useClassroomSocket(classroomId);
+
+  const handleClassroomRefresh = useCallback(
+    (payload) => {
+      if (payload?.classroomId && payload.classroomId !== classroomId) return;
+      loadClassroom({ silent: true });
+    },
+    [classroomId, loadClassroom]
+  );
+
+  useSocketEvent('classroom:updated', (payload) => {
+    if (payload?.classroom?.id === classroomId) {
+      setClassroom((prev) => (prev ? { ...prev, ...payload.classroom } : payload.classroom));
+    }
+  });
+  useSocketEvent('classroom:deleted', (payload) => {
+    if (payload?.classroomId === classroomId) {
+      showToast('This classroom was deleted by the teacher', { type: 'warning' });
+      navigate('/student', { replace: true });
+    }
+  });
+  useSocketEvent('membership:removed', (payload) => {
+    if (payload?.classroomId === classroomId) {
+      showToast('You were removed from this classroom', { type: 'warning' });
+      navigate('/student', { replace: true });
+    }
+  });
+  useSocketEvent('test:published', handleClassroomRefresh);
+  useSocketEvent('test:updated', handleClassroomRefresh);
+  useSocketEvent('test:closed', handleClassroomRefresh);
+  useSocketEvent('test:deleted', handleClassroomRefresh);
+  useSocketEvent('test:release_updated', handleClassroomRefresh);
+  useSocketEvent('attempt:finalized', handleClassroomRefresh);
 
   const handleLeaveClassroom = async () => {
     setLeaving(true);
