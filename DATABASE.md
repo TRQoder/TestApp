@@ -57,12 +57,14 @@ All collections live in a single MongoDB database (`antigravTest` in dev/Atlas).
 | `title` | String | Required, trim, 2–150 chars |
 | `subject` | String | Optional, trim, max 60 chars, default `''` (falls back to `classroom.subject` when empty) |
 | `durationMinutes` | Number | Required, integer `1..300` |
+| `testType` | String | Enum `['MANUAL', 'PDF']`, default `'MANUAL'` (legacy docs resolve to `'MANUAL'`) |
+| `pdf` | Subdoc / Null | Optional `{ fileId (ObjectId in GridFS), originalName, mimeType, sizeBytes, uploadedAt }` for `PDF` tests |
 | `status` | String | Enum `['draft', 'scheduled', 'published', 'closed']`, default `'draft'` |
 | `scheduledPublishAt` | Date | Nullable UTC timestamp for future scheduled auto-publish |
 | `answerReleasePolicy` | String | Enum `['immediate', 'manual', 'disabled']`, default `'manual'` |
 | `answersReleased` | Boolean | Default `false` (auto-treated as `true` when policy is `'immediate'`, `false` when `'disabled'`) |
 | `answersReleasedAt` | Date | Nullable |
-| `questions` | Array | Subdocuments `{ _id, text, options[4], correctOptionIndex (0..3) }`; immutable once `published` or `closed` |
+| `questions` | Array | Subdocuments `{ _id, text, options[4], correctOptionIndex (0..3 or null in PDF drafts) }`; immutable once `published` or `closed` |
 | `publishedAt` | Date | Nullable |
 | `closedAt` | Date | Nullable |
 | `createdAt`, `updatedAt` | Date | Timestamps |
@@ -70,8 +72,13 @@ All collections live in a single MongoDB database (`antigravTest` in dev/Atlas).
 **Indexes:**
 - `{ classroom: 1, status: 1, createdAt: -1 }`
 - `{ status: 1, scheduledPublishAt: 1 }` (supports startup, periodic, and on-access scheduled publishing reconciliation)
+- `{ testType: 1 }`
 
-**Backward Compatibility:** Existing `Test` documents without `answerReleasePolicy` or `answersReleased` resolve to `answerReleasePolicy: 'manual'` and `answersReleased: false` (locked).
+**GridFS Bucket (`questionPapers.files` / `questionPapers.chunks`):**
+- Stores uploaded question paper PDFs durably in MongoDB GridFS rather than inside `Test` documents or ephemeral container disk storage.
+- Referenced by `Test.pdf.fileId`. Cleaned up automatically when PDFs are replaced/removed or draft/scheduled tests are deleted.
+
+**Backward Compatibility:** Existing `Test` documents without `testType`, `answerReleasePolicy`, or `answersReleased` resolve to `testType: 'MANUAL'`, `answerReleasePolicy: 'manual'`, and `answersReleased: false` (locked).
 
 ---
 

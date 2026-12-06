@@ -96,9 +96,16 @@ export default function TestInstructionsPage() {
           <>
             <section className="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-5 flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-light-primary">
-                  {test.classroomName}
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-label text-label-md text-light-primary">
+                    {test.classroomName}
+                  </span>
+                  {test.testType === 'PDF' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm">
+                      Question Paper PDF
+                    </span>
+                  )}
+                </div>
                 <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">
                   {test.title}
                 </h2>
@@ -185,6 +192,20 @@ export default function TestInstructionsPage() {
                     automatically.
                   </p>
                 </li>
+                {test.testType === 'PDF' && (
+                  <li className="flex items-start gap-3">
+                    <span
+                      className="material-symbols-outlined text-light-primary text-title-lg shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    >
+                      picture_as_pdf
+                    </span>
+                    <p className="font-body text-body-md text-light-on-surface">
+                      This test uses a question paper PDF. Scroll, zoom, and resize the PDF viewer
+                      independently while marking options A–D on the answer panel.
+                    </p>
+                  </li>
+                )}
               </ul>
             </section>
           </>

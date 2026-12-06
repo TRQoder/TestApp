@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { env } from '../config/env.js';
 import { Attempt } from '../models/Attempt.js';
 import { Membership } from '../models/Membership.js';
 import { Test } from '../models/Test.js';
@@ -8,11 +9,21 @@ import { reconcileIfExpired } from '../services/attemptScoring.js';
 import { computeTestRankings } from '../services/ranking.js';
 import { generateAnswerKeyPdfBuffer } from '../services/answerKeyExport.js';
 import {
+  deletePdfFile,
+  getPdfFileInfo,
+  openPdfDownloadStream,
+  sanitizePdfFilename,
+  uploadPdfBuffer,
+  validatePdfBuffer,
+} from '../services/pdfStorage.js';
+import {
   generateResultsExcelBuffer,
   generateResultsPdfBuffer,
   slugifyFilename,
 } from '../services/resultExport.js';
 import {
+  buildPdfDraftQuestions,
+  normalizeTestType,
   sanitizeDraftQuestions,
   validatePublishableTest,
   validateTestBase,
@@ -20,6 +31,11 @@ import {
 
 export const createDraftTest = async (req, res, next) => {
   try {
+    const testType = normalizeTestType(req.body?.testType);
+    if (!testType) {
+      return res.status(400).json({ error: 'testType must be MANUAL or PDF' });
+    }
+
     const base = validateTestBase({
       title: req.body?.title,
       durationMinutes: req.body?.durationMinutes,
@@ -30,7 +46,15 @@ export const createDraftTest = async (req, res, next) => {
       return res.status(400).json({ error: base.error });
     }
 
-    const questionsResult = sanitizeDraftQuestions(req.body?.questions);
+    const questionsResult =
+      testType === 'PDF'
+        ? buildPdfDraftQuestions({
+            totalQuestions: req.body?.totalQuestions,
+            answerKey: req.body?.answerKey,
+            questions: req.body?.questions,
+          })
+        : sanitizeDraftQuestions(req.body?.questions, { testType: 'MANUAL' });
+
     if (questionsResult.error) {
       return res.status(400).json({ error: questionsResult.error });
     }
@@ -42,6 +66,7 @@ export const createDraftTest = async (req, res, next) => {
       title: base.cleanTitle,
       subject: base.cleanSubject,
       durationMinutes: base.parsedDuration,
+      testType,
       status: 'draft',
       answerReleasePolicy: base.policy,
       answersReleased: isImmediate,
@@ -51,6 +76,7 @@ export const createDraftTest = async (req, res, next) => {
 
     return res.status(201).json({
       test: test.toTeacherDetail(),
+      maxPdfSizeMb: env.pdfMaxSizeMb,
     });
   } catch (err) {
     return next(err);
@@ -67,6 +93,7 @@ export const getTeacherTestDetail = async (req, res) => {
       joinCode: test.classroom.joinCode,
     },
     test: test.toTeacherDetail(),
+    maxPdfSizeMb: env.pdfMaxSizeMb,
   });
 };
 
@@ -79,6 +106,14 @@ export const updateDraftTest = async (req, res, next) => {
       });
     }
 
+    const currentTestType = test.getNormalizedTestType();
+    if (req.body?.testType !== undefined) {
+      const requestedType = normalizeTestType(req.body.testType);
+      if (!requestedType || requestedType !== currentTestType) {
+        return res.status(400).json({ error: 'Test type cannot be changed after creation' });
+      }
+    }
+
     const base = validateTestBase({
       title: req.body?.title ?? test.title,
       durationMinutes: req.body?.durationMinutes ?? test.durationMinutes,
@@ -89,8 +124,25 @@ export const updateDraftTest = async (req, res, next) => {
       return res.status(400).json({ error: base.error });
     }
 
-    if (req.body?.questions !== undefined) {
-      const questionsResult = sanitizeDraftQuestions(req.body.questions);
+    if (currentTestType === 'PDF') {
+      if (
+        req.body?.totalQuestions !== undefined ||
+        req.body?.answerKey !== undefined ||
+        req.body?.questions !== undefined
+      ) {
+        const questionsResult = buildPdfDraftQuestions({
+          totalQuestions: req.body?.totalQuestions,
+          answerKey: req.body?.answerKey,
+          questions: req.body?.questions,
+          existingQuestions: test.questions,
+        });
+        if (questionsResult.error) {
+          return res.status(400).json({ error: questionsResult.error });
+        }
+        test.questions = questionsResult.sanitized;
+      }
+    } else if (req.body?.questions !== undefined) {
+      const questionsResult = sanitizeDraftQuestions(req.body.questions, { testType: 'MANUAL' });
       if (questionsResult.error) {
         return res.status(400).json({ error: questionsResult.error });
       }
@@ -131,8 +183,144 @@ export const deleteDraftTest = async (req, res, next) => {
       });
     }
 
+    const pdfFileId = test.pdf?.fileId || null;
     await test.deleteOne();
+    if (pdfFileId) {
+      await deletePdfFile(pdfFileId).catch(() => {});
+    }
     return res.status(200).json({ message: 'Test deleted' });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const uploadTestPdf = async (req, res, next) => {
+  try {
+    const test = req.test;
+    if (test.getNormalizedTestType() !== 'PDF') {
+      return res.status(400).json({
+        error: 'PDF question papers can only be uploaded to PDF-based tests',
+      });
+    }
+
+    if (test.status !== 'draft' && test.status !== 'scheduled') {
+      return res.status(409).json({
+        error: 'Published or closed tests cannot be modified',
+      });
+    }
+
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Please select a PDF file to upload' });
+    }
+
+    const validation = validatePdfBuffer(req.file.buffer, env.pdfMaxSizeBytes);
+    if (!validation.valid) {
+      return res.status(validation.status || 400).json({ error: validation.error });
+    }
+
+    const uploaded = await uploadPdfBuffer({
+      buffer: req.file.buffer,
+      filename: req.file.originalname,
+      contentType: 'application/pdf',
+      metadata: {
+        testId: test._id.toString(),
+        classroomId: test.classroom._id ? test.classroom._id.toString() : test.classroom.toString(),
+        teacherId: req.user.id,
+      },
+    });
+
+    const previousFileId = test.pdf?.fileId || null;
+    test.pdf = {
+      fileId: uploaded.fileId,
+      originalName: uploaded.filename,
+      mimeType: 'application/pdf',
+      sizeBytes: uploaded.sizeBytes,
+      uploadedAt: new Date(),
+    };
+    await test.save();
+
+    if (previousFileId && previousFileId.toString() !== uploaded.fileId.toString()) {
+      await deletePdfFile(previousFileId).catch(() => {});
+    }
+
+    return res.status(200).json({
+      test: test.toTeacherDetail(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const removeTestPdf = async (req, res, next) => {
+  try {
+    const test = req.test;
+    if (test.getNormalizedTestType() !== 'PDF') {
+      return res.status(400).json({
+        error: 'PDF controls only apply to PDF-based tests',
+      });
+    }
+
+    if (test.status === 'published' || test.status === 'closed') {
+      return res.status(409).json({
+        error: 'Published or closed tests cannot be modified',
+      });
+    }
+
+    if (test.status === 'scheduled') {
+      return res.status(409).json({
+        error: 'Cancel the schedule before removing the question paper PDF, or replace it directly.',
+      });
+    }
+
+    const previousFileId = test.pdf?.fileId || null;
+    test.pdf = null;
+    await test.save();
+
+    if (previousFileId) {
+      await deletePdfFile(previousFileId).catch(() => {});
+    }
+
+    return res.status(200).json({
+      test: test.toTeacherDetail(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const streamTeacherTestPdf = async (req, res, next) => {
+  try {
+    const test = req.test;
+    if (test.getNormalizedTestType() !== 'PDF' || !test.pdf?.fileId) {
+      return res.status(404).json({ error: 'Question paper PDF not found' });
+    }
+
+    const fileInfo = await getPdfFileInfo(test.pdf.fileId);
+    if (!fileInfo) {
+      return res.status(404).json({ error: 'Question paper PDF file is missing from storage' });
+    }
+
+    const etag = `"${test.pdf.fileId.toString()}"`;
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
+
+    const safeName = sanitizePdfFilename(test.pdf.originalName);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    res.setHeader('Content-Length', String(fileInfo.length));
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('ETag', etag);
+
+    const downloadStream = openPdfDownloadStream(test.pdf.fileId);
+    downloadStream.on('error', (streamErr) => {
+      if (!res.headersSent) {
+        next(streamErr);
+      } else {
+        res.destroy(streamErr);
+      }
+    });
+    return downloadStream.pipe(res);
   } catch (err) {
     return next(err);
   }
@@ -394,6 +582,8 @@ export const getTeacherTestResults = async (req, res, next) => {
         title: test.title,
         subject: test.subject || '',
         durationMinutes: test.durationMinutes,
+        testType: test.getNormalizedTestType(),
+        hasPdf: test.hasPdfFile(),
         questionCount: test.questions.length,
         maximumMarks: test.questions.length,
         status: test.status,

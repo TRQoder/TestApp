@@ -21,6 +21,7 @@ Mobile-first MERN web application for school teachers (classes 6–12) to conduc
    - `CLIENT_ORIGIN=http://localhost:5005`
    - `JWT_SECRET=<long-random-secret>`
    - `TEACHER_INVITE_CODE=` (optional; if set, required when registering as a teacher)
+   - `PDF_MAX_SIZE_MB=20` (optional; max upload size in MB for PDF question papers, default `20`)
 3. Start backend and frontend in separate terminals:
    ```bash
    npm run dev:server

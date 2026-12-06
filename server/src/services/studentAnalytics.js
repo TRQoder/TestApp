@@ -185,10 +185,13 @@ export const getTeacherStudentAnalyticsData = async ({
     const { answerReleasePolicy, answersReleased } = testDoc.getEffectiveReleaseState();
     const subject = (testDoc.subject || classroomDoc?.subject || '').trim();
 
+    const testType = typeof testDoc.getNormalizedTestType === 'function' ? testDoc.getNormalizedTestType() : 'MANUAL';
+
     if (!attempt) {
       return {
         testId: testDoc._id.toString(),
         title: testDoc.title,
+        testType,
         classroomId: testDoc.classroom.toString(),
         classroomName: classroomDoc?.name || '',
         subject,
@@ -208,6 +211,7 @@ export const getTeacherStudentAnalyticsData = async ({
     return {
       testId: testDoc._id.toString(),
       title: testDoc.title,
+      testType,
       classroomId: testDoc.classroom.toString(),
       classroomName: classroomDoc?.name || '',
       subject,

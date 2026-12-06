@@ -123,9 +123,16 @@ export default function StudentClassroomPage() {
                     <>
                       <header className="flex items-start justify-between gap-2">
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <h3 className="font-title text-title-lg text-light-on-surface truncate">
-                            {test.title}
-                          </h3>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <h3 className="font-title text-title-lg text-light-on-surface truncate">
+                              {test.title}
+                            </h3>
+                            {test.testType === 'PDF' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm shrink-0">
+                                PDF
+                              </span>
+                            )}
+                          </div>
                           <span className="font-body text-body-md text-light-on-surface-variant tabular-nums">
                             {test.questionCount}{' '}
                             {test.questionCount === 1 ? 'question' : 'questions'} ·{' '}

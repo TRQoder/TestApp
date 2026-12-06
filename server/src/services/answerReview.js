@@ -23,6 +23,8 @@ export const buildReviewPayload = ({ test, classroom, attempt, studentUser = nul
       classroomName: classroom?.name || '',
       teacherName: classroom?.teacher?.name || '',
       durationMinutes: test.durationMinutes,
+      testType: typeof test.getNormalizedTestType === 'function' ? test.getNormalizedTestType() : 'MANUAL',
+      hasPdf: typeof test.hasPdfFile === 'function' ? test.hasPdfFile() : false,
       questionCount: test.questions.length,
       status: test.status,
       answerReleasePolicy,

@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import QuestionWorkspace from '../components/QuestionWorkspace';
+import { PageSkeleton } from '../components/SkeletonLoaders';
+
+const PdfQuestionWorkspace = lazy(() => import('../components/PdfQuestionWorkspace'));
 
 export default function TeacherAttemptReviewPage() {
   const { attemptId } = useParams();
@@ -132,6 +135,25 @@ export default function TeacherAttemptReviewPage() {
       </div>
     </section>
   );
+
+  if (test.testType === 'PDF') {
+    return (
+      <Suspense fallback={<PageSkeleton />}>
+        <PdfQuestionWorkspace
+          mode="review"
+          pdfUrl={`/teacher/tests/${test.id}/pdf`}
+          headerLeft={headerLeft}
+          headerRight={headerRight}
+          summaryStrip={summaryStrip}
+          questions={questions}
+          currentIndex={currentIndex}
+          onSelectQuestion={setCurrentIndex}
+          onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
+          onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <QuestionWorkspace

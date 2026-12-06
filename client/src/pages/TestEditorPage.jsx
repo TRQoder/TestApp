@@ -45,6 +45,10 @@ export default function TestEditorPage() {
     try {
       if (isEditing) {
         const data = await apiFetch(`/teacher/tests/${testId}`);
+        if (data.test.testType === 'PDF') {
+          navigate(`/teacher/tests/${testId}/edit-pdf`, { replace: true });
+          return;
+        }
         setClassroom(data.classroom);
         setClassroomId(data.classroom.id);
         setTitle(data.test.title);

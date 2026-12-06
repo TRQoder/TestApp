@@ -126,15 +126,22 @@ export default function TeacherTestResultsPage() {
           </div>
 
           {test && (
-            <span
-              className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md shrink-0 capitalize ${
-                test.status === 'published'
-                  ? 'bg-light-primary-tint text-light-on-primary-tint'
-                  : 'bg-light-surface-container text-light-on-surface-variant'
-              }`}
-            >
-              {test.status}
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {test.testType === 'PDF' && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-md">
+                  PDF
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center px-2.5 py-1 rounded-full font-label text-label-md capitalize ${
+                  test.status === 'published'
+                    ? 'bg-light-primary-tint text-light-on-primary-tint'
+                    : 'bg-light-surface-container text-light-on-surface-variant'
+                }`}
+              >
+                {test.status}
+              </span>
+            </div>
           )}
         </div>
       </header>

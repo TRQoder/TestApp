@@ -4,27 +4,29 @@
 
 ClassTest follows a simple, modular two-tier MERN architecture:
 
-- **`client/`** — React 19 + Vite + Tailwind CSS v3 SPA (`react-router-dom` v7, `recharts` for analytics charts).
-- **`server/`** — Node.js + Express REST API + Mongoose ODM connected to MongoDB (`pdfkit` and `exceljs` for dynamic in-memory report generation).
+- **`client/`** — React 19 + Vite + Tailwind CSS v3 SPA (`react-router-dom` v7, `recharts` for analytics charts, lazy-loaded `pdfjs-dist` for PDF test viewing).
+- **`server/`** — Node.js + Express REST API + Mongoose ODM connected to MongoDB (`multer` for multipart PDF upload validation, MongoDB GridFS `questionPapers` bucket for durable PDF storage, `pdfkit` and `exceljs` for dynamic in-memory report generation).
 - No microservices, Redis, WebSockets, or Docker are used.
 
 ```text
 client/src/
-  api/client.js                  Fetch & authenticated blob download wrappers
+  api/client.js                  Fetch, multipart upload, PDF byte fetch & authenticated blob download wrappers
   context/AuthContext.jsx        Session state (/api/auth/me), login, register, logout
   components/
     AppHeader.jsx                Shared top header for dashboards
     ProtectedRoute.jsx           Client-side role guard (mirrored by server RBAC)
-    QuestionWorkspace.jsx        Shared question navigator, stem & option tile renderer (attempt + review)
+    QuestionWorkspace.jsx        Shared question navigator, stem & option tile renderer (manual attempt + review)
+    PdfPaperViewer.jsx           Lazy-loaded PDF.js canvas viewer (scroll, zoom, pinch, page jump, fullscreen)
+    PdfQuestionWorkspace.jsx     Responsive split-view PDF attempt & review workspace (resizable mobile divider)
     TopThreeLeaderboard.jsx      Top performers podium card (teacher + privacy-safe student views)
     Charts/                      Recharts Performance Trend & Answer Distribution components
-  pages/                         Route-level pages for teacher & student workflows
+  pages/                         Route-level pages for teacher & student workflows (including PdfTestEditorPage)
 
 server/src/
   config/                        env.js, db.js
   models/                        User, Classroom, Membership, Test, Attempt
   middleware/                    auth.js, classroomAccess.js, rateLimit.js, errorHandler.js
-  services/                      attemptScoring.js, answerReview.js, studentAnalytics.js,
+  services/                      attemptScoring.js, answerReview.js, studentAnalytics.js, pdfStorage.js,
                                  testScheduling.js, ranking.js, resultExport.js, answerKeyExport.js
   controllers/                   auth, teacherClassroom, teacherTest, teacherAnalytics,
                                  studentClassroom, studentTest, studentAttempt
@@ -76,3 +78,13 @@ server/src/
 - `ranking.js` (`computeTestRankings`) calculates standard competition rankings (`1, 1, 3, 4`) descending by `score` with deterministic tie-breakers, deduplicated by `studentId`.
 - `rankingStatus` is `'provisional'` while a test is `'published'` and `'final'` when `'closed'`. Student result endpoints expose only the student's own `rank`, `totalParticipants`, `rankingStatus`, and a sanitized `topThree` array via `toPublicLeaderboard()` (zero emails, student IDs, or class lists).
 - `resultExport.js` and `answerKeyExport.js` stream `pdfkit` PDFs and `exceljs` `.xlsx` workbooks dynamically in memory without saving temporary files on disk, guarded by `requireRole('teacher')` and `requireOwnedTest`.
+
+## 8. PDF-Based MCQ Tests & Durable Storage
+
+- **Backward-Compatible Model**: `Test.testType` (`'MANUAL' | 'PDF'`, default `'MANUAL'`) distinguishes manual tests from PDF-paper tests. Legacy documents lacking `testType` resolve to `'MANUAL'`.
+- **Durable GridFS Storage (`pdfStorage.js`)**: Uploaded question paper PDFs are validated for actual `%PDF-` signature, structural integrity, non-encryption (rejecting password-protected PDFs), and configurable size (`PDF_MAX_SIZE_MB`, default `20` MB), then stored in MongoDB GridFS (`questionPapers` bucket) and referenced by `Test.pdf.fileId`.
+- **Authorized Streaming**:
+  - Teachers stream their own test PDFs via `GET /api/teacher/tests/:testId/pdf` (`requireOwnedTest`).
+  - Students stream PDFs only via `GET /api/student/attempts/:attemptId/pdf` after starting an attempt (approved classroom membership + attempt ownership verified) while `in_progress`, or after finalization only when `canStudentReviewAttempt(test, attempt)` permits answer review.
+- **Lazy-Loaded Client PDF.js Viewer**: `PdfPaperViewer.jsx` (`pdfjs-dist`) is code-split via `React.lazy` so manual tests never download PDF.js assets. During attempts and reviews, `PdfQuestionWorkspace.jsx` keeps `PdfPaperViewer` mounted across question switches so scroll position and zoom are preserved.
+- **Answer Clearing**: `PUT /api/student/attempts/:attemptId/answers` accepts `selectedOptionIndex: null` (atomically `$unset`ting `answers.<questionId>`) alongside `0..3` so students can clear selections during PDF attempts.

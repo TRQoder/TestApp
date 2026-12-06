@@ -186,6 +186,55 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Draft deleted }
+  /teacher/tests/{testId}/pdf:
+    get:
+      summary: Stream uploaded question paper PDF for teacher preview
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Inline PDF stream
+          content:
+            application/pdf: {}
+        '403': { description: Forbidden }
+        '404': { description: PDF not found }
+    post:
+      summary: Upload or replace question paper PDF on a draft or scheduled PDF test
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [pdf]
+              properties:
+                pdf: { type: string, format: binary }
+      responses:
+        '200': { description: PDF uploaded and attached }
+        '400': { description: Invalid or encrypted PDF }
+        '409': { description: Test is published or closed }
+        '413': { description: PDF exceeds size limit }
+    delete:
+      summary: Remove uploaded question paper PDF from a draft PDF test
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: testId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: PDF removed }
+        '409': { description: Scheduled, published, or closed test cannot remove PDF }
   /teacher/tests/{testId}/publish:
     post:
       summary: Publish a valid draft or scheduled test immediately
@@ -394,9 +443,25 @@ paths:
           schema: { type: string }
       responses:
         '200': { description: Attempt state }
+  /student/attempts/{attemptId}/pdf:
+    get:
+      summary: Stream question paper PDF during an active attempt or released answer review
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Inline PDF stream
+          content:
+            application/pdf: {}
+        '403': { description: Forbidden or review locked }
+        '404': { description: PDF not found }
   /student/attempts/{attemptId}/answers:
     put:
-      summary: Save answer selection atomically before deadline and finalization
+      summary: Save or clear (null) answer selection atomically before deadline and finalization
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - in: path

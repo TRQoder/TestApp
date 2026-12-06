@@ -107,9 +107,16 @@ export default function StudentDashboardPage() {
                       <span className="font-label text-label-md text-light-primary truncate">
                         {test.classroomName}
                       </span>
-                      <h3 className="font-title text-title-lg text-light-on-surface truncate">
-                        {test.title}
-                      </h3>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="font-title text-title-lg text-light-on-surface truncate">
+                          {test.title}
+                        </h3>
+                        {test.testType === 'PDF' && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm shrink-0">
+                            PDF
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-light-primary-tint text-light-on-primary-tint font-label text-label-md shrink-0">
                       Open

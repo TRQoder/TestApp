@@ -13,10 +13,37 @@ const questionSchema = new mongoose.Schema(
     },
     correctOptionIndex: {
       type: Number,
-      default: 0,
+      default: null,
     },
   },
   { _id: true }
+);
+
+const pdfPaperSchema = new mongoose.Schema(
+  {
+    fileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    originalName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    mimeType: {
+      type: String,
+      default: '',
+    },
+    sizeBytes: {
+      type: Number,
+      default: 0,
+    },
+    uploadedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { _id: false }
 );
 
 const testSchema = new mongoose.Schema(
@@ -50,6 +77,16 @@ const testSchema = new mongoose.Schema(
       required: [true, 'Duration is required'],
       min: [1, 'Duration must be at least 1 minute'],
       max: [300, 'Duration must be at most 300 minutes'],
+    },
+    testType: {
+      type: String,
+      enum: ['MANUAL', 'PDF'],
+      default: 'MANUAL',
+      index: true,
+    },
+    pdf: {
+      type: pdfPaperSchema,
+      default: null,
     },
     status: {
       type: String,
@@ -96,6 +133,25 @@ const testSchema = new mongoose.Schema(
 testSchema.index({ classroom: 1, status: 1, createdAt: -1 });
 testSchema.index({ status: 1, scheduledPublishAt: 1 });
 
+testSchema.methods.getNormalizedTestType = function getNormalizedTestType() {
+  return this.testType === 'PDF' ? 'PDF' : 'MANUAL';
+};
+
+testSchema.methods.hasPdfFile = function hasPdfFile() {
+  return Boolean(this.pdf?.fileId);
+};
+
+testSchema.methods.toPdfMeta = function toPdfMeta() {
+  if (!this.pdf?.fileId) return null;
+  return {
+    fileId: this.pdf.fileId.toString(),
+    originalName: this.pdf.originalName || 'question-paper.pdf',
+    mimeType: this.pdf.mimeType || 'application/pdf',
+    sizeBytes: this.pdf.sizeBytes || 0,
+    uploadedAt: this.pdf.uploadedAt ? this.pdf.uploadedAt.toISOString() : null,
+  };
+};
+
 testSchema.methods.getEffectiveReleaseState = function getEffectiveReleaseState() {
   const policy = this.answerReleasePolicy || 'manual';
   const released =
@@ -108,12 +164,16 @@ testSchema.methods.getEffectiveReleaseState = function getEffectiveReleaseState(
 
 testSchema.methods.toTeacherSummary = function toTeacherSummary() {
   const { answerReleasePolicy, answersReleased } = this.getEffectiveReleaseState();
+  const testType = this.getNormalizedTestType();
   return {
     id: this._id.toString(),
     classroomId: this.classroom?._id ? this.classroom._id.toString() : this.classroom.toString(),
     title: this.title,
     subject: this.subject || '',
     durationMinutes: this.durationMinutes,
+    testType,
+    hasPdf: this.hasPdfFile(),
+    pdf: this.toPdfMeta(),
     questionCount: this.questions.length,
     status: this.status,
     scheduledPublishAt: this.scheduledPublishAt ? this.scheduledPublishAt.toISOString() : null,
@@ -133,7 +193,10 @@ testSchema.methods.toTeacherDetail = function toTeacherDetail() {
       id: q._id.toString(),
       text: q.text,
       options: [...q.options],
-      correctOptionIndex: q.correctOptionIndex,
+      correctOptionIndex:
+        Number.isInteger(q.correctOptionIndex) && q.correctOptionIndex >= 0 && q.correctOptionIndex <= 3
+          ? q.correctOptionIndex
+          : null,
     })),
   };
 };
@@ -146,6 +209,8 @@ testSchema.methods.toStudentSummary = function toStudentSummary() {
     title: this.title,
     subject: this.subject || '',
     durationMinutes: this.durationMinutes,
+    testType: this.getNormalizedTestType(),
+    hasPdf: this.hasPdfFile(),
     questionCount: this.questions.length,
     status: this.status,
     answerReleasePolicy,

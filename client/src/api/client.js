@@ -39,6 +39,66 @@ export const apiFetch = async (path, options = {}) => {
   return data;
 };
 
+export const apiUpload = async (path, formData, options = {}) => {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    body: formData,
+    ...options,
+  });
+
+  const contentType = response.headers.get('content-type') || '';
+  const data = contentType.includes('application/json') ? await response.json() : null;
+
+  if (!response.ok) {
+    const error = new Error(data?.error || `Upload failed (${response.status})`);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data;
+};
+
+export const fetchPdfBytes = async (path, { signal, timeoutMs = 45000 } = {}) => {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
+
+  const forwardAbort = () => controller.abort(signal?.reason);
+  if (signal) {
+    if (signal.aborted) {
+      window.clearTimeout(timeoutId);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await response.json() : null;
+      const error = new Error(data?.error || `Unable to load PDF (${response.status})`);
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+
+    const buffer = await response.arrayBuffer();
+    return new Uint8Array(buffer);
+  } finally {
+    window.clearTimeout(timeoutId);
+    if (signal) {
+      signal.removeEventListener('abort', forwardAbort);
+    }
+  }
+};
+
 export const downloadFile = async (path, fallbackFilename = 'download') => {
   const response = await fetch(`${API_BASE}${path}`, {
     method: 'GET',

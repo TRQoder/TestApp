@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import { formatISTDateTime } from '../utils/time';
 
 export default function TeacherClassroomPage() {
   const { classroomId } = useParams();
+  const navigate = useNavigate();
   const [classroom, setClassroom] = useState(null);
   const [approvedStudents, setApprovedStudents] = useState([]);
   const [tests, setTests] = useState([]);
   const [activeTab, setActiveTab] = useState('tests');
   const [copied, setCopied] = useState(false);
+  const [showCreateModeModal, setShowCreateModeModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -223,15 +225,16 @@ export default function TeacherClassroomPage() {
                   <h2 className="font-headline text-headline-md text-light-on-surface">
                     MCQ tests
                   </h2>
-                  <Link
-                    to={`/teacher/classrooms/${classroomId}/tests/new`}
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModeModal(true)}
                     className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change font-label text-label-lg"
                   >
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                       add
                     </span>
                     <span>Create MCQ test</span>
-                  </Link>
+                  </button>
                 </div>
 
                 {actionError && (
@@ -256,6 +259,10 @@ export default function TeacherClassroomPage() {
                   <div className="flex flex-col gap-3">
                     {tests.map((test) => {
                       const isBusy = busyTestId === test.id;
+                      const isPdfTest = test.testType === 'PDF';
+                      const editPath = isPdfTest
+                        ? `/teacher/tests/${test.id}/edit-pdf`
+                        : `/teacher/tests/${test.id}/edit`;
                       return (
                         <article
                           key={test.id}
@@ -263,9 +270,16 @@ export default function TeacherClassroomPage() {
                         >
                           <header className="flex items-start justify-between gap-2">
                             <div className="flex flex-col gap-1 min-w-0">
-                              <h3 className="font-title text-title-lg text-light-on-surface truncate">
-                                {test.title}
-                              </h3>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <h3 className="font-title text-title-lg text-light-on-surface truncate">
+                                  {test.title}
+                                </h3>
+                                {isPdfTest && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm shrink-0">
+                                    PDF
+                                  </span>
+                                )}
+                              </div>
                               <p className="font-body text-body-md text-light-on-surface-variant tabular-nums">
                                 {test.questionCount}{' '}
                                 {test.questionCount === 1 ? 'question' : 'questions'} ·{' '}
@@ -307,7 +321,7 @@ export default function TeacherClassroomPage() {
                             {test.status === 'draft' && (
                               <>
                                 <Link
-                                  to={`/teacher/tests/${test.id}/edit`}
+                                  to={editPath}
                                   className="flex-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant font-label text-label-lg hover:bg-light-primary-tint transition-colors duration-state-change ease-state-change"
                                 >
                                   Edit draft
@@ -325,7 +339,7 @@ export default function TeacherClassroomPage() {
                             {test.status === 'scheduled' && (
                               <>
                                 <Link
-                                  to={`/teacher/tests/${test.id}/edit`}
+                                  to={editPath}
                                   className="flex-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant font-label text-label-lg hover:bg-light-primary-tint transition-colors duration-state-change ease-state-change"
                                 >
                                   Edit / Reschedule
@@ -463,6 +477,109 @@ export default function TeacherClassroomPage() {
           </>
         )}
       </main>
+
+      {showCreateModeModal && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/50 flex items-end sm:items-center justify-center p-0 sm:p-page-margin"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-mode-modal-title"
+        >
+          <div className="w-full sm:max-w-md bg-light-surface-container-lowest border-t sm:border border-light-outline-variant rounded-t-xl sm:rounded-lg shadow-xl p-5 pb-safe flex flex-col gap-4 animate-enter">
+            <div className="w-10 h-1 rounded-full bg-light-outline-variant mx-auto sm:hidden" />
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-0.5">
+                <h2
+                  id="create-mode-modal-title"
+                  className="font-headline text-headline-md text-light-on-surface"
+                >
+                  Choose test creation mode
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  Select how you want to set up this MCQ test.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowCreateModeModal(false)}
+                className="w-10 h-10 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container-low shrink-0"
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateModeModal(false);
+                  navigate(`/teacher/classrooms/${classroomId}/tests/new`);
+                }}
+                className="w-full p-4 rounded-md border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-light-primary-tint/40 text-left flex items-start gap-3 transition-colors duration-state-change ease-state-change"
+              >
+                <span className="w-10 h-10 rounded-md bg-light-primary-tint text-light-primary flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                    edit_note
+                  </span>
+                </span>
+                <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                  <span className="font-title text-title-md text-light-on-surface">
+                    Create manually
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface-variant">
+                    Type question stems, four options (A–D), and mark the correct answer for each
+                    question.
+                  </span>
+                </div>
+                <span
+                  className="material-symbols-outlined text-light-primary text-title-md self-center shrink-0"
+                  aria-hidden="true"
+                >
+                  chevron_right
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateModeModal(false);
+                  navigate(`/teacher/classrooms/${classroomId}/tests/new-pdf`);
+                }}
+                className="w-full p-4 rounded-md border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-violet-tint/50 text-left flex items-start gap-3 transition-colors duration-state-change ease-state-change"
+              >
+                <span className="w-10 h-10 rounded-md bg-violet-tint text-on-violet-tint flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                    picture_as_pdf
+                  </span>
+                </span>
+                <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-title text-title-md text-light-on-surface">
+                      Upload Question PDF
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-violet-tint text-on-violet-tint font-label text-label-sm">
+                      New
+                    </span>
+                  </div>
+                  <span className="font-body text-body-sm text-light-on-surface-variant">
+                    Upload a question paper PDF and configure a quick A–D answer key without
+                    retyping questions.
+                  </span>
+                </div>
+                <span
+                  className="material-symbols-outlined text-light-primary text-title-md self-center shrink-0"
+                  aria-hidden="true"
+                >
+                  chevron_right
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,25 +5,36 @@ import { Test } from '../models/Test.js';
 import { buildReviewPayload, canStudentReviewAttempt } from '../services/answerReview.js';
 import { finalizeAttempt, reconcileIfExpired } from '../services/attemptScoring.js';
 import {
+  getPdfFileInfo,
+  openPdfDownloadStream,
+  sanitizePdfFilename,
+} from '../services/pdfStorage.js';
+import {
   computeTestRankings,
   computeTimeTakenSeconds,
   toPublicLeaderboard,
 } from '../services/ranking.js';
 
-const sanitizeAttemptTest = (test) => ({
-  id: test._id.toString(),
-  classroomId: test.classroom?._id ? test.classroom._id.toString() : test.classroom.toString(),
-  classroomName: test.classroom?.name || '',
-  title: test.title,
-  durationMinutes: test.durationMinutes,
-  questionCount: test.questions.length,
-  status: test.status,
-  questions: test.questions.map((q) => ({
-    id: q._id.toString(),
-    text: q.text,
-    options: [...q.options],
-  })),
-});
+const sanitizeAttemptTest = (test) => {
+  const testType = typeof test.getNormalizedTestType === 'function' ? test.getNormalizedTestType() : 'MANUAL';
+  return {
+    id: test._id.toString(),
+    classroomId: test.classroom?._id ? test.classroom._id.toString() : test.classroom.toString(),
+    classroomName: test.classroom?.name || '',
+    title: test.title,
+    subject: test.subject || '',
+    durationMinutes: test.durationMinutes,
+    testType,
+    hasPdf: typeof test.hasPdfFile === 'function' ? test.hasPdfFile() : false,
+    questionCount: test.questions.length,
+    status: test.status,
+    questions: test.questions.map((q) => ({
+      id: q._id.toString(),
+      text: testType === 'PDF' ? '' : q.text,
+      options: testType === 'PDF' ? ['A', 'B', 'C', 'D'] : [...q.options],
+    })),
+  };
+};
 
 export const startOrResumeAttempt = async (req, res, next) => {
   try {
@@ -141,12 +152,16 @@ export const saveAnswer = async (req, res, next) => {
       return res.status(400).json({ error: 'questionId is required' });
     }
 
+    const isClear = selectedOptionIndex === null;
     if (
-      !Number.isInteger(selectedOptionIndex) ||
-      selectedOptionIndex < 0 ||
-      selectedOptionIndex > 3
+      !isClear &&
+      (!Number.isInteger(selectedOptionIndex) ||
+        selectedOptionIndex < 0 ||
+        selectedOptionIndex > 3)
     ) {
-      return res.status(400).json({ error: 'selectedOptionIndex must be an integer between 0 and 3' });
+      return res
+        .status(400)
+        .json({ error: 'selectedOptionIndex must be an integer between 0 and 3, or null to clear' });
     }
 
     const attempt = await Attempt.findById(attemptId);
@@ -169,6 +184,10 @@ export const saveAnswer = async (req, res, next) => {
     }
 
     const now = new Date();
+    const updateOp = isClear
+      ? { $unset: { [`answers.${questionId}`]: '' } }
+      : { $set: { [`answers.${questionId}`]: selectedOptionIndex } };
+
     const updated = await Attempt.findOneAndUpdate(
       {
         _id: attempt._id,
@@ -176,11 +195,7 @@ export const saveAnswer = async (req, res, next) => {
         status: 'in_progress',
         deadlineAt: { $gt: now },
       },
-      {
-        $set: {
-          [`answers.${questionId}`]: selectedOptionIndex,
-        },
-      },
+      updateOp,
       { new: true }
     );
 
@@ -301,6 +316,8 @@ export const getStudentAttemptResult = async (req, res, next) => {
         subject: test.subject || test.classroom?.subject || '',
         title: test.title,
         durationMinutes: test.durationMinutes,
+        testType: test.getNormalizedTestType(),
+        hasPdf: test.hasPdfFile(),
         questionCount: test.questions.length,
         status: test.status,
         answerReleasePolicy,
@@ -380,6 +397,8 @@ export const getStudentAttemptReview = async (req, res, next) => {
           teacherName: test.classroom?.teacher?.name || '',
           subject: test.subject || test.classroom?.subject || '',
           title: test.title,
+          testType: test.getNormalizedTestType(),
+          hasPdf: test.hasPdfFile(),
           questionCount: test.questions.length,
         },
         attempt: {
@@ -401,6 +420,83 @@ export const getStudentAttemptReview = async (req, res, next) => {
         attempt,
       }),
     });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const streamStudentAttemptPdf = async (req, res, next) => {
+  try {
+    const { attemptId } = req.params;
+    if (!mongoose.isValidObjectId(attemptId)) {
+      return res.status(400).json({ error: 'Invalid attempt ID' });
+    }
+
+    let attempt = await Attempt.findById(attemptId);
+    if (!attempt) {
+      return res.status(404).json({ error: 'Attempt not found' });
+    }
+
+    if (attempt.student.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'Forbidden: you do not own this attempt' });
+    }
+
+    const isApproved = await Membership.exists({
+      classroom: attempt.classroom,
+      student: req.user.id,
+      status: 'approved',
+    });
+    if (!isApproved) {
+      return res.status(403).json({ error: 'Forbidden: approved classroom membership required' });
+    }
+
+    const test = await Test.findById(attempt.test);
+    if (!test) {
+      return res.status(404).json({ error: 'Test not found' });
+    }
+
+    if (test.status !== 'published' && test.status !== 'closed') {
+      return res.status(404).json({ error: 'Test not found' });
+    }
+
+    attempt = await reconcileIfExpired(attempt, test, new Date());
+
+    if (attempt.status !== 'in_progress' && !canStudentReviewAttempt(test, attempt)) {
+      return res.status(403).json({
+        error: 'Question paper PDF is locked until answer review is released',
+      });
+    }
+
+    if (test.getNormalizedTestType() !== 'PDF' || !test.pdf?.fileId) {
+      return res.status(404).json({ error: 'Question paper PDF not found for this test' });
+    }
+
+    const fileInfo = await getPdfFileInfo(test.pdf.fileId);
+    if (!fileInfo) {
+      return res.status(404).json({ error: 'Question paper PDF file is missing from storage' });
+    }
+
+    const etag = `"${test.pdf.fileId.toString()}"`;
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
+
+    const safeName = sanitizePdfFilename(test.pdf.originalName);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    res.setHeader('Content-Length', String(fileInfo.length));
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('ETag', etag);
+
+    const downloadStream = openPdfDownloadStream(test.pdf.fileId);
+    downloadStream.on('error', (streamErr) => {
+      if (!res.headersSent) {
+        next(streamErr);
+      } else {
+        res.destroy(streamErr);
+      }
+    });
+    return downloadStream.pipe(res);
   } catch (err) {
     return next(err);
   }

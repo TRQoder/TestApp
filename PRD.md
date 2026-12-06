@@ -34,16 +34,16 @@ A mobile-first web application for school teachers to conduct MCQ tests and stud
 | Login / Register | Authentication and role selection |
 | Teacher dashboard | Classroom list, summary metrics and create classroom action |
 | Teacher classroom | Join code, approved students (linked to analytics), pending requests, tests and release controls |
-| Test editor | Title, subject, duration, answer release policy, questions, options, correct answers, draft/schedule (IST)/publish actions |
+| Test editor (Manual & PDF) | Title, subject, duration, answer release policy, manual questions OR question paper PDF upload + dynamic A–D answer key, draft/schedule (IST)/publish actions |
 | Test results | Top-3 podium, searchable rank-wise table (marks, %, correct/incorrect, time taken), export PDF/Excel/Answer Key, class average and release controls |
 | Teacher student analytics | Student profile, summary metrics, accuracy, Recharts trend & distribution charts, subject breakdown, paginated test history |
-| Teacher attempt review | Read-only question-by-question review of any finalized attempt in teacher's classroom |
+| Teacher attempt review | Read-only question-by-question review (with PDF paper side-by-side for PDF tests) of any finalized attempt in teacher's classroom |
 | Student dashboard | Available tests, joined classrooms and pending/declined requests |
 | Student classroom | Available, in-progress, completed and closed tests |
 | Test instructions | Duration, question count and Start/Resume/Result action |
-| Test attempt | Countdown, questions, answer selection, navigation, save status and submit |
+| Test attempt | Countdown, questions (or split/resizable PDF paper + A–D answer panel for PDF tests), answer selection/clear, navigation, save status and submit |
 | Student result | Animated score ring, total marks, percentage, release status and Review answers CTA |
-| Student answer review | Read-only question-by-question review (green/red/skipped highlights, marks per question) or locked state |
+| Student answer review | Read-only question-by-question review (with PDF paper alongside answers for PDF tests, green/red/skipped highlights) or locked state |
 
 ## 5. Core user journeys
 **Teacher:** Register/login → create classroom → share join code → approve students → create draft test & choose answer release policy → publish → view results → release/lock answers → inspect student analytics and attempt reviews → close test when needed.

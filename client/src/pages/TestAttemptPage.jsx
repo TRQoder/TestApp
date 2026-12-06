@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import QuestionWorkspace from '../components/QuestionWorkspace';
 import { PageSkeleton } from '../components/SkeletonLoaders';
 import { usePwa } from '../context/PwaContext';
+
+const PdfQuestionWorkspace = lazy(() => import('../components/PdfQuestionWorkspace'));
 
 const formatCountdown = (ms) => {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
@@ -175,7 +177,11 @@ export default function TestAttemptPage() {
       setAnswers((prev) => {
         const merged = { ...(data.attempt.answers || {}) };
         for (const [qId, optIdx] of pendingRetriesRef.current.entries()) {
-          merged[qId] = optIdx;
+          if (optIdx === null) {
+            delete merged[qId];
+          } else {
+            merged[qId] = optIdx;
+          }
         }
         return merged;
       });
@@ -232,10 +238,17 @@ export default function TestAttemptPage() {
         goToResult();
       } else if (msg.type === 'ANSWER_SYNCED' && msg.questionId) {
         if (!pendingRetriesRef.current.has(msg.questionId)) {
-          setAnswers((prev) => ({
-            ...prev,
-            [msg.questionId]: msg.selectedOptionIndex,
-          }));
+          setAnswers((prev) => {
+            if (msg.selectedOptionIndex === null) {
+              const next = { ...prev };
+              delete next[msg.questionId];
+              return next;
+            }
+            return {
+              ...prev,
+              [msg.questionId]: msg.selectedOptionIndex,
+            };
+          });
         }
       }
     };
@@ -318,13 +331,29 @@ export default function TestAttemptPage() {
     };
   }, [flushPendingRetries, loading, submitFinalAttempt, test]);
 
-  const handleSelectOption = (questionId, optionIndex) => {
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: optionIndex,
-    }));
-    persistAnswer(questionId, optionIndex);
-  };
+  const handleSelectOption = useCallback(
+    (questionId, optionIndex) => {
+      setAnswers((prev) => ({
+        ...prev,
+        [questionId]: optionIndex,
+      }));
+      persistAnswer(questionId, optionIndex);
+    },
+    [persistAnswer]
+  );
+
+  const handleClearAnswer = useCallback(
+    (questionId) => {
+      setAnswers((prev) => {
+        if (!(questionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      });
+      persistAnswer(questionId, null);
+    },
+    [persistAnswer]
+  );
 
   const handleConfirmSubmit = async () => {
     setSubmitWarning('');
@@ -488,27 +517,56 @@ export default function TestAttemptPage() {
       </div>
     ) : null;
 
+  const isPdfTest = test.testType === 'PDF';
+  const pdfAttemptUrl = isPdfTest ? `/student/attempts/${attemptId}/pdf` : '';
+
   return (
     <>
-      <QuestionWorkspace
-        mode="attempt"
-        headerLeft={headerLeft}
-        headerRight={headerRight}
-        progressPercent={progressPercent}
-        topNotice={offlineNotice}
-        questions={questions}
-        currentIndex={currentIndex}
-        onSelectQuestion={setCurrentIndex}
-        answers={answers}
-        onSelectOption={handleSelectOption}
-        onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
-        onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
-        onRequestSubmit={() => {
-          setSubmitWarning('');
-          setShowSubmitModal(true);
-        }}
-        submitting={submitting}
-      />
+      {isPdfTest ? (
+        <Suspense fallback={<PageSkeleton />}>
+          <PdfQuestionWorkspace
+            mode="attempt"
+            pdfUrl={pdfAttemptUrl}
+            headerLeft={headerLeft}
+            headerRight={headerRight}
+            progressPercent={progressPercent}
+            topNotice={offlineNotice}
+            questions={questions}
+            currentIndex={currentIndex}
+            onSelectQuestion={setCurrentIndex}
+            answers={answers}
+            onSelectOption={handleSelectOption}
+            onClearAnswer={handleClearAnswer}
+            onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
+            onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
+            onRequestSubmit={() => {
+              setSubmitWarning('');
+              setShowSubmitModal(true);
+            }}
+            submitting={submitting}
+          />
+        </Suspense>
+      ) : (
+        <QuestionWorkspace
+          mode="attempt"
+          headerLeft={headerLeft}
+          headerRight={headerRight}
+          progressPercent={progressPercent}
+          topNotice={offlineNotice}
+          questions={questions}
+          currentIndex={currentIndex}
+          onSelectQuestion={setCurrentIndex}
+          answers={answers}
+          onSelectOption={handleSelectOption}
+          onPrevious={() => setCurrentIndex((idx) => Math.max(0, idx - 1))}
+          onNext={() => setCurrentIndex((idx) => Math.min(questions.length - 1, idx + 1))}
+          onRequestSubmit={() => {
+            setSubmitWarning('');
+            setShowSubmitModal(true);
+          }}
+          submitting={submitting}
+        />
+      )}
 
       {showSubmitModal && (
         <div

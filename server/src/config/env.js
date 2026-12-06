@@ -7,6 +7,11 @@ const parsePort = (value, fallback) => {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const parsePdfMaxSizeMb = (value, fallback = 20) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 100 ? parsed : fallback;
+};
+
 const parseOrigins = (rawValue, fallback) => {
   const entries = String(rawValue || fallback || '')
     .split(',')
@@ -34,6 +39,7 @@ if (nodeEnv === 'production' && !rawMongoUri) {
 
 const clientOrigins = parseOrigins(process.env.CLIENT_ORIGIN, 'http://localhost:5005');
 const cookieSameSite = normalizeSameSite(process.env.COOKIE_SAME_SITE);
+const pdfMaxSizeMb = parsePdfMaxSizeMb(process.env.PDF_MAX_SIZE_MB, 20);
 
 export const env = {
   port: parsePort(process.env.PORT, 5000),
@@ -49,4 +55,6 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY === 'true',
   serveClient: process.env.SERVE_CLIENT === 'true',
   teacherInviteCode: (process.env.TEACHER_INVITE_CODE || '').trim(),
+  pdfMaxSizeMb,
+  pdfMaxSizeBytes: pdfMaxSizeMb * 1024 * 1024,
 };

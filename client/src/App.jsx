@@ -17,6 +17,7 @@ const TeacherDashboardPage = lazy(() => import('./pages/TeacherDashboardPage'));
 const TeacherClassroomPage = lazy(() => import('./pages/TeacherClassroomPage'));
 const TeacherJoinRequestsPage = lazy(() => import('./pages/TeacherJoinRequestsPage'));
 const TestEditorPage = lazy(() => import('./pages/TestEditorPage'));
+const PdfTestEditorPage = lazy(() => import('./pages/PdfTestEditorPage'));
 const TeacherTestResultsPage = lazy(() => import('./pages/TeacherTestResultsPage'));
 const TeacherStudentAnalyticsPage = lazy(() => import('./pages/TeacherStudentAnalyticsPage'));
 const TeacherAttemptReviewPage = lazy(() => import('./pages/TeacherAttemptReviewPage'));
@@ -107,10 +108,26 @@ function AppShell() {
               }
             />
             <Route
+              path="/teacher/classrooms/:classroomId/tests/new-pdf"
+              element={
+                <ProtectedRoute allowedRoles={['teacher']}>
+                  <PdfTestEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/teacher/tests/:testId/edit"
               element={
                 <ProtectedRoute allowedRoles={['teacher']}>
                   <TestEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/tests/:testId/edit-pdf"
+              element={
+                <ProtectedRoute allowedRoles={['teacher']}>
+                  <PdfTestEditorPage />
                 </ProtectedRoute>
               }
             />

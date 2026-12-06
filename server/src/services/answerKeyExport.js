@@ -31,13 +31,21 @@ export const generateAnswerKeyPdfBuffer = ({
     const maxMarks = totalQuestions;
     const subjectText = test.subject || classroom?.subject || 'General';
     const classroomText = classroom?.name || 'Classroom';
+    const isPdfTest =
+      (typeof test.getNormalizedTestType === 'function'
+        ? test.getNormalizedTestType()
+        : test.testType) === 'PDF';
 
     // Header banner
     doc
       .fillColor('#4338CA')
       .font('Helvetica-Bold')
       .fontSize(10)
-      .text('CLASSTEST · OFFICIAL ANSWER KEY (TEACHER COPY)');
+      .text(
+        isPdfTest
+          ? 'CLASSTEST · OFFICIAL ANSWER KEY (PDF TEST · TEACHER COPY)'
+          : 'CLASSTEST · OFFICIAL ANSWER KEY (TEACHER COPY)'
+      );
     doc.moveDown(0.25);
     doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(18).text(test.title || 'Answer Key', {
       width: pageWidth,
@@ -78,8 +86,70 @@ export const generateAnswerKeyPdfBuffer = ({
 
     doc.y = boxTop + 66;
 
-    // Questions & highlighted answers
-    questions.forEach((question, qIndex) => {
+    if (isPdfTest) {
+      if (test.pdf?.originalName) {
+        doc
+          .fillColor('#475569')
+          .font('Helvetica')
+          .fontSize(9.5)
+          .text(`Question Paper PDF: ${test.pdf.originalName}`, 45, doc.y, { width: pageWidth });
+        doc.moveDown(0.6);
+      }
+
+      if (totalQuestions > 0) {
+        doc
+          .fillColor('#0F172A')
+          .font('Helvetica-Bold')
+          .fontSize(12)
+          .text('Official Answer Key', 45, doc.y);
+        doc.moveDown(0.4);
+
+        const colsPerRow = 4;
+        const cellW = pageWidth / colsPerRow;
+        const cellH = 24;
+
+        for (let i = 0; i < totalQuestions; i += colsPerRow) {
+          if (doc.y + cellH > bottomLimit) {
+            doc.addPage();
+          }
+          const rowY = doc.y;
+
+          for (let c = 0; c < colsPerRow; c += 1) {
+            const qIdx = i + c;
+            const cellX = 45 + c * cellW;
+            if (qIdx >= totalQuestions) break;
+
+            const q = questions[qIdx];
+            const letter = OPTION_LETTERS[q.correctOptionIndex] || '—';
+            doc.save();
+            doc
+              .rect(cellX, rowY, cellW, cellH)
+              .fillAndStroke(Math.floor(i / colsPerRow) % 2 === 0 ? '#F8FAFC' : '#FFFFFF', '#CBD5E1');
+            doc.restore();
+
+            doc
+              .fillColor('#0F172A')
+              .font('Helvetica-Bold')
+              .fontSize(9.5)
+              .text(`Q${qIdx + 1}: `, cellX + 8, rowY + 7, { continued: true });
+            doc
+              .fillColor('#166534')
+              .font('Helvetica-Bold')
+              .fontSize(9.5)
+              .text(`${letter} `, { continued: true });
+            doc
+              .fillColor('#64748B')
+              .font('Helvetica')
+              .fontSize(8.5)
+              .text('(1 mark)');
+          }
+
+          doc.y = rowY + cellH;
+        }
+      }
+    } else {
+      // Questions & highlighted answers (Manual MCQ tests)
+      questions.forEach((question, qIndex) => {
       const qNum = qIndex + 1;
       const options = Array.isArray(question.options) ? question.options : [];
       const correctIdx = Number.isInteger(question.correctOptionIndex)
@@ -190,9 +260,10 @@ export const generateAnswerKeyPdfBuffer = ({
 
       doc.y = cardTop + cardHeight + 10;
     });
+    }
 
     // Compact Answer Reference Table at the end
-    if (totalQuestions > 0) {
+    if (!isPdfTest && totalQuestions > 0) {
       if (doc.y + 85 > bottomLimit) {
         doc.addPage();
       }
