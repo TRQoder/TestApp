@@ -19,7 +19,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://classtest-api-lx9s.onrender.com/api/:path*"
+      "destination": "https://https://classtest-api-zg9g.onrender.com/api/:path*"
     },
     {
       "source": "/:path*",
