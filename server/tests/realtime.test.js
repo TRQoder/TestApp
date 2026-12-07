@@ -21,12 +21,13 @@ const extractCookie = (res) => {
   );
 };
 
-const connectSocket = (baseUrl, cookie) =>
+const connectSocket = (baseUrl, cookie, authToken) =>
   new Promise((resolve, reject) => {
     const client = ioc(baseUrl, {
       transports: ['websocket'],
       forceNew: true,
       reconnection: false,
+      auth: authToken ? { token: authToken } : undefined,
       extraHeaders: cookie ? { Cookie: cookie } : undefined,
     });
     const timer = setTimeout(() => {
@@ -347,5 +348,32 @@ describe('Socket.IO Realtime Subscriptions, Authorizations & Lifecycle Events', 
     assert.equal(profRes.status, 200);
     const profPayload = await profilePromise;
     assert.equal(profPayload.user.name, 'Student RT One Updated');
+  });
+
+  it('issues scoped socket tokens for cross-origin handshakes and blocks using them on REST routes', async () => {
+    const unauthRes = await fetch(`${baseUrl}/api/auth/socket-token`);
+    assert.equal(unauthRes.status, 401);
+
+    const tokenRes = await fetch(`${baseUrl}/api/auth/socket-token`, {
+      headers: { Cookie: teacherACookie },
+    });
+    assert.equal(tokenRes.status, 200);
+    const tokenBody = await tokenRes.json();
+    assert.ok(typeof tokenBody.token === 'string' && tokenBody.token.length > 20);
+    assert.equal('socketUrl' in tokenBody, true);
+
+    // Scoped socket token must be rejected on regular REST routes
+    const restMisuse = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${tokenBody.token}` },
+    });
+    assert.equal(restMisuse.status, 401);
+
+    // Cookie-less Socket.IO client connects cleanly with auth.token and receives events
+    const tokenSocket = await connectSocket(baseUrl, '', tokenBody.token);
+    openSockets.push(tokenSocket);
+    assert.equal(tokenSocket.connected, true);
+
+    const tJoin = await emitAck(tokenSocket, 'classroom:join', classroomId);
+    assert.deepEqual(tJoin, { ok: true });
   });
 });

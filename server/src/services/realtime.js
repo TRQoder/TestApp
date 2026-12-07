@@ -35,12 +35,12 @@ const parseCookies = (cookieHeader = '') => {
 };
 
 const extractSocketToken = (socket) => {
+  if (typeof socket.handshake?.auth?.token === 'string' && socket.handshake.auth.token.trim()) {
+    return socket.handshake.auth.token.trim();
+  }
   const cookies = parseCookies(socket.handshake?.headers?.cookie);
   if (cookies[env.cookieName]) {
     return cookies[env.cookieName];
-  }
-  if (typeof socket.handshake?.auth?.token === 'string' && socket.handshake.auth.token.trim()) {
-    return socket.handshake.auth.token.trim();
   }
   const authHeader = socket.handshake?.headers?.authorization;
   if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
@@ -49,21 +49,33 @@ const extractSocketToken = (socket) => {
   return null;
 };
 
+const isAllowedSocketOrigin = (requestOrigin, hostHeader) => {
+  if (!requestOrigin) return true;
+  const normalizedOrigin = requestOrigin.trim().replace(/\/+$/, '');
+  if (env.clientOrigins.includes(normalizedOrigin)) {
+    return true;
+  }
+  if (hostHeader) {
+    try {
+      if (new URL(normalizedOrigin).host === hostHeader) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
 export const initRealtime = (httpServer) => {
   if (ioInstance) {
     return ioInstance;
   }
 
   const io = new Server(httpServer, {
-    cors: {
-      origin: (requestOrigin, callback) => {
-        if (!requestOrigin) {
-          return callback(null, true);
-        }
-        const normalizedOrigin = requestOrigin.trim().replace(/\/+$/, '');
-        return callback(null, env.clientOrigins.includes(normalizedOrigin));
-      },
-      credentials: true,
+    cors: (req, callback) => {
+      const allowed = isAllowedSocketOrigin(req.headers?.origin, req.headers?.host);
+      callback(null, { origin: allowed, credentials: true });
     },
     transports: ['websocket', 'polling'],
   });

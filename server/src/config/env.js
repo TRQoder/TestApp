@@ -40,6 +40,8 @@ if (nodeEnv === 'production' && !rawMongoUri) {
 const clientOrigins = parseOrigins(process.env.CLIENT_ORIGIN, 'http://localhost:5005');
 const cookieSameSite = normalizeSameSite(process.env.COOKIE_SAME_SITE);
 const pdfMaxSizeMb = parsePdfMaxSizeMb(process.env.PDF_MAX_SIZE_MB, 20);
+const socketPublicUrl = (process.env.SOCKET_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+const renderExternalUrl = (process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
 
 export const env = {
   port: parsePort(process.env.PORT, 5000),
@@ -47,6 +49,8 @@ export const env = {
   mongoUri: rawMongoUri || 'mongodb://127.0.0.1:27017/classtest',
   clientOrigin: clientOrigins[0],
   clientOrigins,
+  socketPublicUrl,
+  renderExternalUrl,
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   cookieName: 'classtest_token',

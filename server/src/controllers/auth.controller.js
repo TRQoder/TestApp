@@ -126,9 +126,45 @@ export const logout = (_req, res) => {
   return res.status(200).json({ message: 'Logged out' });
 };
 
+const signSocketToken = (user) =>
+  jwt.sign(
+    {
+      sub: user.id || user._id.toString(),
+      role: user.role,
+      purpose: 'socket',
+    },
+    env.jwtSecret,
+    { expiresIn: '5m' }
+  );
+
+const resolvePublicSocketUrl = (req) => {
+  if (env.socketPublicUrl) {
+    return env.socketPublicUrl;
+  }
+  if (!env.serveClient && env.renderExternalUrl) {
+    return env.renderExternalUrl;
+  }
+  if (env.nodeEnv === 'production' && !env.serveClient) {
+    const host = (req.get('host') || '').trim();
+    if (host) {
+      const forwardedProto = (req.get('x-forwarded-proto') || '').split(',')[0].trim();
+      const proto = forwardedProto || req.protocol || 'https';
+      return `${proto}://${host}`;
+    }
+  }
+  return null;
+};
+
 export const getCurrentUser = (req, res) => {
   return res.status(200).json({
     user: req.user,
+  });
+};
+
+export const getSocketToken = (req, res) => {
+  return res.status(200).json({
+    token: signSocketToken(req.user),
+    socketUrl: resolvePublicSocketUrl(req),
   });
 };
 

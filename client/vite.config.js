@@ -91,7 +91,7 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
-            urlPattern: /^https:\/\/[^/]*\.onrender\.com\/api(?:\/|$)/i,
+            urlPattern: /^https:\/\/[^/]*\.onrender\.com\/(?:api|socket\.io)(?:\/|$)/i,
             handler: 'NetworkOnly',
           },
           {

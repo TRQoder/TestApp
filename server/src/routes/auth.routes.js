@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getAuthOptions,
   getCurrentUser,
+  getSocketToken,
   login,
   logout,
   register,
@@ -18,6 +19,7 @@ export const createAuthRouter = ({ rateLimiter = authRateLimiter } = {}) => {
   router.post('/login', rateLimiter, login);
   router.post('/logout', logout);
   router.get('/me', authenticate, getCurrentUser);
+  router.get('/socket-token', authenticate, getSocketToken);
   router.patch('/profile', authenticate, updateProfile);
 
   return router;

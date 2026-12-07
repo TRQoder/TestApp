@@ -23,6 +23,9 @@ export const authenticate = async (req, res, next) => {
     }
 
     const payload = jwt.verify(token, env.jwtSecret);
+    if (payload.purpose === 'socket') {
+      return res.status(401).json({ error: 'Invalid or expired session' });
+    }
     const user = await User.findById(payload.sub).select('name email role createdAt');
 
     if (!user) {
